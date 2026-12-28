@@ -1,0 +1,327 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{balance}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}}
+
+\begin{document}
+
+\title{Leakage-Aware Temporal-Behavioral Modeling and Cost-Sensitive Decision Optimization for Financial Fraud Detection}
+
+\author{\IEEEauthorblockN{Anonymous Authors}}
+
+\maketitle
+
+\begin{abstract}
+Financial fraud detection systems operate under extreme class imbalance, non-stationary transaction streams, and asymmetric monetary stakes, yet published benchmarks often suffer from subtle temporal or target leakage and evaluate classifiers with cost-agnostic thresholds. This paper presents a systematic empirical audit and comparative evaluation of a reproducible, leakage-controlled pipeline on two public benchmarks: PaySim (6.36 million mobile-money transactions) and IEEE-CIS (590,540 e-commerce transactions). We enforce non-overlapping chronological splits (70\% Train, 7.5\% Val-Train, 7.5\% Val-Select, 15\% Test) and construct past-only temporal and behavioral features using window queries that exclude future rows and same-timestamp peers, verified by an automated Test-split mutation suite. Across five model families, adding past-only temporal-behavioral features lifts LightGBM test PR-AUC on PaySim from 0.2724 to 0.3539 (+29.9\%), while a mini-batch multilayer perceptron reaches 0.5206 under PaySim's 5.1$\times$ out-of-time fraud-rate shift; on IEEE-CIS, LightGBM achieves 0.5395 PR-AUC (0.5466 with behavioral features alone). Excluding PaySim's balance columns eliminates an artificial 174.9\% PR-AUC inflation (0.9730 leaked vs.\ 0.3539 clean). Finally, on IEEE-CIS, amount-aware Bayes thresholding ($p_{\mathrm{cal},i} \cdot q \cdot A_i > c$) reduces expected cost across all tested settings---cutting cost at $(c=10, q=1.0)$ by 51.1\% over fixed $0.5$ thresholding and 21.2\% over constant cost-optimal thresholding---whereas on synthetic PaySim, a simple domain rule reviewing all \texttt{TRANSFER} and \texttt{CASH\_OUT} transactions achieves lower expected cost than amount-aware thresholding at the tested $(c, q)$ operating points.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Financial fraud detection, data leakage, temporal-behavioral features, probability calibration, cost-sensitive decision optimization.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Automated fraud detection is a critical risk-control component in digital payment and e-commerce business systems. Production fraud pipelines face four coupled challenges: (i) extreme class skew, where fraudulent events typically represent 0.1\%--3.5\% of volume; (ii) temporal non-stationarity and concept drift across entity histories; (iii) susceptibility to data leakage during feature engineering and cross-validation; and (iv) heterogeneous misclassification costs, where a missed fraud loses the transaction amount $A_i$ whereas a false alert incurs a manual review or customer-friction cost $c$.
+
+Academic evaluations frequently mischaracterize deployment performance for two reasons. First, random $k$-fold splits or unrestricted rolling aggregations leak future entity behavior into training rows, and benchmarks such as PaySim \cite{lopezrojas2016paysim} expose pre-transaction (\texttt{oldbalanceOrg}, \texttt{oldbalanceDest}) and post-transaction (\texttt{newbalanceOrig}, \texttt{newbalanceDest}) balance fields whose deterministic artifacts are altered by PaySim's fraud-cancellation logic. Second, classifiers are commonly compared using ROC-AUC or default $0.5$ probability thresholds, ignoring precision-recall trade-offs under skew \cite{davis2006prroc} and treating a \$10 fraud identically to a \$10,000 fraud \cite{elkan2001foundations,bahnsen2016feature}.
+
+To address these gaps, we conduct a systematic empirical audit and comparative evaluation of a leakage-controlled modeling and cost-optimization pipeline. Our main contributions are:
+\begin{enumerate}
+    \item \textbf{Audited Past-Only Feature Pipeline:} We audit entity repetition and missingness across PaySim and IEEE-CIS \cite{ieeecis2019}, enforce non-overlapping chronological 70 / 7.5 / 7.5 / 15 splits, and compute rolling temporal ($1\text{h}, 6\text{h}, 24\text{h}$) and expanding behavioral features strictly over past timestamps using DuckDB \texttt{RANGE BETWEEN ... PRECEDING AND 1 PRECEDING} windows, immune to same-timestamp file-order leakage.
+    \item \textbf{Test-Mutation Invariance Verification:} We implement a \texttt{pytest} suite verifying that mutating Test-split amounts, labels, and attributes leaves all Train and Validation features 100\% identical.
+    \item \textbf{Cross-Paradigm and Leakage Benchmarking:} We evaluate Logistic Regression, Random Forest, XGBoost, a mini-batch Multilayer Perceptron (MLP), and LightGBM on base and full feature sets, and quantify the inflation caused by PaySim balance columns.
+    \item \textbf{Isolated Calibration and Cost Evaluation:} We fit Platt sigmoid and isotonic calibrators on Val-Train, select calibrators and thresholds on Val-Select, and evaluate four policies---plus domain baselines on PaySim---across tested $(c, q)$ settings, transparently contrasting real-world e-commerce and synthetic mobile-money regimes.
+\end{enumerate}
+
+\section{Related Work}
+\subsection{Data Leakage and Realistic Fraud Evaluation}
+Kaufman et al.\ \cite{kaufman2012leakage} formalized target and temporal leakage as introducing predictor information unavailable at decision time, showing how learn-predict separation prevents inflated offline metrics. In payment fraud, Dal Pozzolo et al.\ \cite{dalpozzolo2014lessons,dalpozzolo2018realistic} documented non-stationarity, verification latency, and the necessity of chronological evaluation with precision-recall metrics rather than accuracy or ROC-AUC \cite{davis2006prroc}. Le Borgne et al.\ \cite{leborgne2022reproducible} systematized sequential splitting and reproducible benchmarking. We extend these practices by pairing same-timestamp exclusion in SQL window frames with an automated Test-mutation invariance check and a controlled ablation of PaySim balance leakage.
+
+\subsection{Temporal-Behavioral Features and Gradient Boosting}
+Transaction aggregation over sliding windows captures velocity bursts and spending anomalies \cite{bahnsen2016feature}. Bahnsen et al.\ \cite{bahnsen2016feature} combined rolling aggregates with periodic time encodings to model cardholder routines. For tabular fraud streams, gradient-boosted decision trees---specifically XGBoost \cite{chen2016xgboost} and LightGBM \cite{ke2017lightgbm}---remain strong defaults due to native missing-value handling and histogram scalability. We benchmark both against linear, bagging, and neural baselines under identical leakage-controlled preprocessing.
+
+\subsection{Probability Calibration and Cost-Sensitive Decisions}
+Elkan \cite{elkan2001foundations} showed that optimal cost-sensitive decisions rely on calibrated posterior probabilities rather than arbitrary resampling. Platt scaling \cite{platt1999probabilistic} and isotonic regression \cite{zadrozny2002transforming,niculescu2005predicting} align classifier scores with true event rates; Dal Pozzolo et al.\ \cite{dalpozzolo2015calibrating} analyzed calibration under class imbalance. In fraud detection, Bahnsen et al.\ \cite{bahnsen2013icmla,bahnsen2014sdm} introduced example-dependent Bayes minimum-risk classification using calibrated probabilities to minimize monetary loss, and Höppner et al.\ \cite{hoppner2022instance} formalized instance-dependent cost-sensitive learning for transfer fraud. We evaluate this framework across tested review costs $c$ and interception probabilities $q$, using isolated Val-Train / Val-Select splits and comparing against simple operational baselines.
+
+\section{Proposed Methodology}
+\subsection{Chronological Partitioning and Past-Only Features}
+Let $\mathcal{D} = \{(x_i, t_i, A_i, y_i)\}_{i=1}^N$ denote a chronologically ordered transaction stream with timestamp $t_i$, amount $A_i$, and fraud label $y_i \in \{0,1\}$. We partition $\mathcal{D}$ into four non-overlapping chronological segments: Train ($\mathcal{D}_{\mathrm{tr}}: t_i \le t_1$, 70\%), Val-Train ($\mathcal{D}_{\mathrm{vt}}: t_1 < t_i \le t_{\mathrm{mid}}$, 7.5\%) for early stopping and calibration fitting, Val-Select ($\mathcal{D}_{\mathrm{vs}}: t_{\mathrm{mid}} < t_i \le t_2$, 7.5\%) for calibrator selection and threshold tuning, and Test ($\mathcal{D}_{\mathrm{te}}: t_i > t_2$, 15\%) for final evaluation. No timestamp spans two splits.
+
+Features are partitioned into three past-only groups with zero access to $y_i$ and zero raw entity identifiers fed to models. We track audited entity keys per dataset: \texttt{nameDest} (primary) and \texttt{nameOrig} for PaySim, and composite \texttt{card1\_card2} (primary) and \texttt{card1} for IEEE-CIS:
+\begin{itemize}
+    \item \textbf{Group A (Base):} Safe transaction attributes ($A_i$, $\log(1+A_i)$, transaction type or product indicators, cyclical hour-of-day and day-of-week $\sin/\cos$ encodings, and---for IEEE-CIS---safe card, address, email, distance, \texttt{C}/\texttt{D}/\texttt{M}/\texttt{V}, and device/identity attributes). Raw IDs (\texttt{nameOrig}, \texttt{nameDest}, \texttt{TransactionID}, \texttt{card1}, \texttt{card2}), raw timestamps, and PaySim's \texttt{isFlaggedFraud} and balance columns are excluded.
+    \item \textbf{Group B (Temporal):} For each entity key $k$, past-only transaction counts in $1\text{h}$, $6\text{h}$, and $24\text{h}$ windows plus \texttt{time\_since\_last} (hours since the entity's prior transaction). Using DuckDB \texttt{RANGE BETWEEN w PRECEDING AND 1 PRECEDING}, both the current row and all rows sharing timestamp $t_i$ are excluded. First-seen entities default to $0$ for window counts and \texttt{NaN} for \texttt{time\_since\_last}.
+    \item \textbf{Group C (Behavioral):} Past-only expanding statistics per entity key $k$: binary \texttt{is\_first\_seen} ($1$ on first appearance, $0$ otherwise), ratio \texttt{amt\_to\_hist\_mean} $= A_i / (\mu_{k,<t_i} + 10^{-6})$, historical z-score \texttt{amt\_zscore} $= (A_i - \mu_{k,<t_i}) / \max(\sigma_{k,<t_i}, 1.0)$ (requiring $\ge 2$ prior transactions; \texttt{NaN} otherwise), velocity ratios \texttt{cnt\_1h} $/ (\text{\texttt{cnt\_24h}}/24 + 1)$ and \texttt{cnt\_6h} $/ (\text{\texttt{cnt\_24h}}/4 + 1)$, and $\log(1 + \text{hist\_cnt})$. Tree models handle \texttt{NaN} natively; linear, forest, and neural models use Train-fitted median imputation.
+\end{itemize}
+
+\subsection{Model Suite and Preprocessing Isolation}
+Constant/all-null column filters, median imputers, \texttt{StandardScaler} parameters, and ordinal categorical encoders (mapping unseen categories and missing values to $-1$) are fitted on $\mathcal{D}_{\mathrm{tr}}$ only. We train five classifiers with seed \texttt{42}:
+\begin{enumerate}
+    \item \textbf{Logistic Regression (LogReg):} $L_2$-regularized \texttt{lbfgs} on standardized \texttt{float32} inputs.
+    \item \textbf{Random Forest (RF):} 100 trees on median-imputed inputs (\texttt{max\_depth=16}, \texttt{max\_samples=0.25} on PaySim for memory safety; \texttt{max\_depth=18} on IEEE-CIS).
+    \item \textbf{XGBoost (XGB):} Histogram tree method (\texttt{tree\_method="hist"}, \texttt{max\_depth=6}, \texttt{lr=0.05}) with early stopping on $\mathcal{D}_{\mathrm{vt}}$ PR-AUC.
+    \item \textbf{Multilayer Perceptron (MLP):} Memory-safe \texttt{float32} mini-batch Adam network (hidden layers \texttt{(64,32)} on PaySim, \texttt{(128,64)} on IEEE-CIS) with early stopping on $\mathcal{D}_{\mathrm{vt}}$ PR-AUC.
+    \item \textbf{LightGBM (LGBM):} Column-wise histogram GBDT (\texttt{num\_leaves=63}, \texttt{lr=0.05}) with early stopping on $\mathcal{D}_{\mathrm{vt}}$ PR-AUC.
+\end{enumerate}
+
+\subsection{Probability Calibration and Cost-Sensitive Policies}
+To obtain calibrated posterior probabilities $p_{\mathrm{cal}, i}$ without touching $\mathcal{D}_{\mathrm{te}}$, we fit Platt sigmoid scaling and isotonic regression on $\mathcal{D}_{\mathrm{vt}}$ predictions, and select the method (among uncalibrated, sigmoid, and isotonic) achieving the lowest Brier score on $\mathcal{D}_{\mathrm{vs}}$. Reported Brier and ECE values in Section~V-D are evaluated on $\mathcal{D}_{\mathrm{te}}$ using the $\mathcal{D}_{\mathrm{vs}}$-selected calibrator.
+
+Given $p_{\mathrm{cal}, i}$, transaction amount $A_i$, manual review cost $c > 0$, and interception probability $q \in (0, 1]$, a binary alert decision $d_i \in \{0, 1\}$ incurs expected business cost:
+\begin{equation}
+    C(d; c, q) = \sum_{i=1}^{N} A_i y_i (1 - q d_i) + c \sum_{i=1}^{N} d_i.
+    \label{eq:cost}
+\end{equation}
+Under Bayes minimum-risk decision theory \cite{bahnsen2013icmla,bahnsen2014sdm,hoppner2022instance}, flagging transaction $i$ reduces \eqref{eq:cost} iff $p_{\mathrm{cal}, i} \cdot q \cdot A_i > c$. We freeze all parameters on $\mathcal{D}_{\mathrm{vs}}$ and evaluate four policies on $\mathcal{D}_{\mathrm{te}}$ at $(c, q) \in \{(10, 1.0), (50, 1.0), (10, 0.7)\}$:
+\begin{enumerate}
+    \item \textbf{Fixed ($\tau = 0.5$):} Flag if $p_{\mathrm{cal}, i} \ge 0.5$.
+    \item \textbf{$F_1$-Optimal ($\tau_{F_1}$):} Flag if raw score $p_i \ge \tau_{F_1}$, maximizing $F_1$ on $\mathcal{D}_{\mathrm{vs}}$.
+    \item \textbf{Constant Cost-Optimal ($\tau_c^*$):} Exact $\mathcal{O}(N \log N)$ sweep on $\mathcal{D}_{\mathrm{vs}}$ selecting $\tau_c^*$ on $p_{\mathrm{cal}, i}$ minimizing \eqref{eq:cost}.
+    \item \textbf{Amount-Aware Bayes Rule:} Flag iff $p_{\mathrm{cal}, i} \cdot q \cdot A_i > c$.
+\end{enumerate}
+On PaySim, we also report two domain baselines: \textbf{Review All \texttt{TRANSFER} \& \texttt{CASH\_OUT}} (flagging all rows in PaySim's two fraud-bearing types) and \textbf{Review None} ($d_i = 0$).
+
+\section{Experimental Setup}
+\subsection{Datasets, Entity Audit, and Chronological Splits}
+Table~\ref{tab:datasets} summarizes both datasets and their exact non-overlapping splits.
+\begin{itemize}
+    \item \textbf{PaySim} \cite{lopezrojas2016paysim} contains 6,362,620 simulated mobile-money transactions across 743 hourly steps (8,213 frauds; 0.129\%). Our audit reveals strong entity asymmetry: \texttt{nameOrig} repeats in only 0.29\% of rows (6,353,307 unique), whereas \texttt{nameDest} repeats in 64.44\% of rows (max frequency 113). Moreover, 97.55\% of fraudulent transactions leave a zero post-transaction origin balance (\texttt{newbalanceOrig == 0} when \texttt{oldbalanceOrg > 0}); per PaySim's simulator documentation, cancelled or flagged fraud transactions directly reset post-transaction balance fields. Under chronological splitting, fraud prevalence shifts 5.1$\times$ from Train (0.082\%) and Val-Train/Val-Select (0.054\%/0.065\%) to Test (0.420\%).
+    \item \textbf{IEEE-CIS} \cite{ieeecis2019} contains 590,540 e-commerce transactions spanning 182.0 days (20,663 frauds; 3.499\%), left-joined with 144,233 identity records (24.42\% coverage). Both \texttt{card1} (0.00\% missing, 99.42\% repeating rows) and composite \texttt{card1\_card2} (0.00\% missing, 99.33\% repeating rows) provide dense histories, while fraud rates remain stable across Train (3.517\%), Val-Train (3.597\%), Val-Select (3.272\%), and Test (3.480\%).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Dataset Audit and Non-Overlapping Chronological Splits}
+\label{tab:datasets}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Split & Timestamp Range & Rows & Frauds & Rate \\
+\midrule
+\multirow{4}{*}{PaySim} & Train & $1 \le \text{step} \le 323$ & 4,463,587 & 3,643 & 0.082\% \\
+ & Val-Train & $324 \le \text{step} \le 350$ & 480,328 & 258 & 0.054\% \\
+ & Val-Select & $351 \le \text{step} \le 377$ & 462,961 & 302 & 0.065\% \\
+ & Test & $378 \le \text{step} \le 743$ & 955,744 & 4,010 & 0.420\% \\
+\midrule
+\multirow{4}{*}{IEEE-CIS} & Train & $86,400 \le \text{DT} \le 10,437,996$ & 413,378 & 14,538 & 3.517\% \\
+ & Val-Train & $10,438,003 \le \text{DT} \le 11,725,688$ & 44,290 & 1,593 & 3.597\% \\
+ & Val-Select & $11,725,693 \le \text{DT} \le 13,151,840$ & 44,291 & 1,449 & 3.272\% \\
+ & Test & $13,151,880 \le \text{DT} \le 15,811,131$ & 88,581 & 3,083 & 3.480\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mutation Verification and Evaluation Protocol}
+All pipelines use \texttt{float32}/\texttt{int32} arrays and disk-backed DuckDB. Before model training, \texttt{pytest tests/test\_no\_leakage.py} verified same-timestamp isolation, exclusion of forbidden ID/balance columns, and 100\% exact invariance across all Train and Validation feature cells on PaySim and IEEE-CIS after mutating Test-split values. We report PR-AUC, ROC-AUC, Recall@0.1\% FPR, $F_1$, Brier score, Expected Calibration Error (ECE, 15 bins), Fraud Value Captured (FVC), Alerts/10k, and Expected Cost/10k, with percentile 95\% confidence intervals from $B = 1{,}000$ stratified transaction-level bootstrap replicates.
+
+\section{Results and Discussion}
+\subsection{Model Comparison on Base vs.\ Full Features}
+Table~\ref{tab:models} and Fig.~\ref{fig1} summarize out-of-time Test results. On PaySim, adding the 20 past-only temporal-behavioral features lifts PR-AUC across all five models: LogReg rises from 0.1892 to 0.3252 (+71.9\%), RF from 0.2196 to 0.3015 (+37.3\%), XGB from 0.3171 to 0.4041 (+27.4\%), LGBM from 0.2724 to 0.3539 (+29.9\%), and MLP from 0.3817 to 0.5206 (+36.4\%). Under PaySim's 5.1$\times$ prior shift, MLP generalizes better on PaySim under temporal shift than axis-aligned trees (PR-AUC 0.5206 vs.\ 0.4041 for XGB and 0.3539 for LGBM; Recall@0.1\% FPR 0.4212 vs.\ 0.3317 and 0.2382).
+
+On IEEE-CIS, LGBM (0.5395) and XGB (0.5358) outperform RF (0.4375), MLP (0.4246), and LogReg (0.3497). Adding Group B+C to the 437 base features yields modest PR-AUC gains (+0.0012 for LGBM, +0.0024 for XGB) because Vesta's \texttt{C}, \texttt{D}, and \texttt{V} columns already encode historical card-level aggregates.
+
+\begin{table*}[t]
+\centering
+\caption{Out-of-Time Test Performance Across Models on Base vs.\ Full Features ($B = 1{,}000$ Bootstrap 95\% CI on PR-AUC)}
+\label{tab:models}
+\scriptsize
+\begin{tabular}{llccccccccc}
+\toprule
+Dataset & Model & \multicolumn{2}{c}{PR-AUC [95\% CI]} & \multicolumn{2}{c}{ROC-AUC} & \multicolumn{2}{c}{Recall@0.1\%FPR} & \multicolumn{2}{c}{Test $F_1$ ($\tau_{F_1}$ on Val-Sel)} & Full Latency \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+ & & Base & Full & Base & Full & Base & Full & Base & Full & (batched $\mu$s/txn) \\
+\midrule
+\multirow{5}{*}{PaySim} & LogReg & 0.1892 [0.176,0.203] & 0.3252 [0.310,0.341] & 0.9055 & 0.9431 & 0.1733 & 0.2571 & 0.2028 & 0.3221 & 0.05 \\
+ & RF & 0.2196 [0.206,0.233] & 0.3015 [0.287,0.316] & 0.9315 & 0.9635 & 0.1805 & 0.2646 & 0.2971 & 0.3812 & 5.42 \\
+ & XGB & 0.3171 [0.302,0.332] & 0.4041 [0.390,0.419] & \textbf{0.9445} & \textbf{0.9718} & 0.2738 & 0.3317 & 0.3715 & 0.4407 & 0.87 \\
+ & MLP & \textbf{0.3817} [0.365,0.397] & \textbf{0.5206} [0.506,0.536] & 0.9425 & 0.9667 & \textbf{0.3499} & \textbf{0.4212} & \textbf{0.4493} & \textbf{0.5123} & 0.83 \\
+ & LGBM & 0.2724 [0.258,0.286] & 0.3539 [0.338,0.368] & 0.9400 & 0.9676 & 0.2526 & 0.2382 & 0.3644 & 0.3486 & 0.27 \\
+\midrule
+\multirow{5}{*}{IEEE-CIS} & LogReg & 0.3481 [0.330,0.367] & 0.3497 [0.332,0.369] & 0.8404 & 0.8415 & 0.0636 & 0.0697 & 0.3735 & 0.3774 & 0.77 \\
+ & RF & 0.4394 [0.422,0.457] & 0.4375 [0.420,0.454] & 0.8716 & 0.8714 & 0.2277 & 0.2361 & 0.3793 & 0.3761 & 19.09 \\
+ & XGB & 0.5334 [0.515,0.550] & 0.5358 [0.518,0.553] & \textbf{0.9011} & \textbf{0.9029} & 0.2371 & \textbf{0.2436} & 0.5071 & 0.5125 & 8.48 \\
+ & MLP & 0.4238 [0.406,0.440] & 0.4246 [0.407,0.442] & 0.8494 & 0.8572 & 0.1609 & 0.1651 & 0.4309 & 0.4238 & 1.75 \\
+ & LGBM & \textbf{0.5383} [0.521,0.555] & \textbf{0.5395} [0.522,0.556] & 0.9007 & 0.9019 & \textbf{0.2410} & 0.2300 & \textbf{0.5196} & \textbf{0.5231} & 61.34 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig1_pr_curves.png}
+    \caption{True step-function Precision-Recall curves on the chronological Test split across all five models using Full past-only features.}
+    \label{fig1}
+\end{figure*}
+
+\subsection{Feature Group Ablation}
+Table~\ref{tab:ablation} isolates Group B (Temporal) and Group C (Behavioral) on LightGBM, using the exact same frozen Base and Full runs as Table~\ref{tab:models}. Note that Group C velocity ratios (\texttt{cnt\_1h} $/ (\text{\texttt{cnt\_24h}}/24 + 1)$ and \texttt{cnt\_6h} $/ (\text{\texttt{cnt\_24h}}/4 + 1)$) build upon Group B historical counts. On PaySim, Base + Temporal achieves the highest LightGBM PR-AUC (0.3761) and $F_1$ (0.3826), while Base + Behavioral and Full both round to 0.3539 PR-AUC. On IEEE-CIS, Base + Behavioral achieves the highest PR-AUC at 0.5466 [0.5298, 0.5647], while Full achieves the highest $F_1$ at 0.5231 [0.5076, 0.5388] (PR-AUC 0.5395 [0.5218, 0.5564]).
+
+\begin{table}[t]
+\centering
+\caption{LightGBM Feature Ablation (Test Split, $B=1{,}000$ Bootstrap 95\% CI)}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llccc}
+\toprule
+Dataset & Stage & Feats & PR-AUC [95\% CI] & $F_1$ [95\% CI] \\
+\midrule
+\multirow{4}{*}{PaySim} & Base (A) & 14 & 0.2724 [0.2578, 0.2859] & 0.3644 [0.3515, 0.3766] \\
+ & Base+Temp (A+B) & 22 & \textbf{0.3761} [0.3614, 0.3911] & \textbf{0.3826} [0.3697, 0.3959] \\
+ & Base+Behav (A+C) & 26 & 0.3539 [0.3389, 0.3695] & 0.3422 [0.3277, 0.3554] \\
+ & Full (A+B+C) & 34 & 0.3539 [0.3379, 0.3680] & 0.3486 [0.3356, 0.3617] \\
+\midrule
+\multirow{4}{*}{IEEE-CIS} & Base (A) & 437 & 0.5383 [0.5211, 0.5554] & 0.5196 [0.5042, 0.5358] \\
+ & Base+Temp (A+B) & 445 & 0.5375 [0.5206, 0.5551] & 0.5175 [0.5028, 0.5331] \\
+ & Base+Behav (A+C) & 449 & \textbf{0.5466} [0.5298, 0.5647] & 0.5194 [0.5049, 0.5348] \\
+ & Full (A+B+C) & 457 & 0.5395 [0.5218, 0.5564] & \textbf{0.5231} [0.5076, 0.5388] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{PaySim Balance Leakage Sensitivity}
+Re-introducing PaySim's pre- and post-transaction balance columns (\texttt{oldbalanceOrg}, \texttt{newbalanceOrig}, \texttt{oldbalanceDest}, \texttt{newbalanceDest}) into LightGBM in an isolated sensitivity run inflates Test PR-AUC from 0.3539 [0.3391, 0.3696] to 0.9730 [0.9700, 0.9758] (+0.6191 absolute, +174.9\% relative), $F_1$ from 0.3486 to 0.9023 (+158.9\% relative), and Recall@0.1\% FPR from 0.2382 to 0.9469. Models exploit deterministic simulator balance artifacts rather than behavioral signals.
+
+\subsection{Calibration and Cost-Sensitive Decision Optimization}
+Evaluating $\mathcal{D}_{\mathrm{vt}}$-fitted calibrators (selected by lowest $\mathcal{D}_{\mathrm{vs}}$ Brier score) on $\mathcal{D}_{\mathrm{te}}$ improves Test ECE for MLP on both datasets (PaySim: 0.00249 $\to$ 0.00144, Test Brier 0.00307 $\to$ 0.00274; IEEE-CIS: 0.01068 $\to$ 0.00597, Test Brier 0.02610 $\to$ 0.02594) and for LightGBM on IEEE-CIS (Test ECE 0.00707 $\to$ 0.00426, Test Brier 0.02207 $\to$ 0.02218). On PaySim, however, the 6.5$\times$ Val-Select-to-Test prior shift (0.065\% to 0.420\%) degrades out-of-sample Test Brier for LightGBM's $\mathcal{D}_{\mathrm{vs}}$-selected isotonic calibrator (0.00397 $\to$ 0.00471) even though it minimized Brier on $\mathcal{D}_{\mathrm{vs}}$.
+
+Table~\ref{tab:cost} and Fig.~\ref{fig2} contrast both datasets across the tested $(c, q)$ operating points for calibrated LightGBM:
+\begin{itemize}
+    \item \textbf{IEEE-CIS (Real-World E-Commerce):} Amount-aware thresholding ($p_{\mathrm{cal},i} \cdot q \cdot A_i > c$) achieves the lowest expected cost across all three reported $(c, q)$ pairs in Table~\ref{tab:cost} and across $c \in \{5,10,25,50\}$ at $q=1.0$ in Fig.~\ref{fig2}. At $(c=10, q=1.0)$, cost drops to \textbf{19,589.3} per 10k txns---a 51.1\% reduction over fixed $0.5$ (40,036.4) and 21.2\% over constant cost-optimal thresholding (24,847.3)---while capturing 79.46\% of fraudulent value with 869.8 alerts/10k (vs.\ 976.8 for constant cost-optimal). At $(c=50, q=1.0)$ and $(c=10, q=0.7)$, amount-aware lowers cost by 24.8\% and 11.5\% over constant cost-optimal, respectively, with fewer alerts.
+    \item \textbf{PaySim (Synthetic Mobile Money):} Fixed $0.5$ and $F_1$-optimal policies miss high-value fraud and incur 36.71M and 36.46M cost per 10k txns at $(c=10, q=1.0)$. Both constant cost-optimal (36,952.5) and amount-aware (45,803.1) reduce loss by over 99.7\% relative to Review None (66.17M), but amount-aware thresholding flags 3,469.4 alerts/10k (34.7\%) and incurs higher cost than constant cost-optimal at $(c=10, q=1.0)$ and $(c=10, q=0.7)$. Moreover, the simple domain rule \emph{Review All \texttt{TRANSFER} \& \texttt{CASH\_OUT}} (4,269.7 alerts/10k) achieves lower expected cost than amount-aware thresholding at all three $(c, q)$ operating points in Table~\ref{tab:cost} (e.g., 213,486.6 vs.\ 311,878.4 at $c=50, q=1.0$) because PaySim restricts fraud exclusively to those two types.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{LightGBM (Full) Test Cost Optimization and Domain Baselines}
+\label{tab:cost}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{lllrrrr}
+\toprule
+Dataset & $(c,q)$ & Policy & Cost/10k & Alerts/10k & FVC (\%) & Rec (\%) \\
+\midrule
+\multirow{16}{*}{PaySim} & \multirow{6}{*}{(10, 1.0)} & Review None & 66,166,335 & 0.0 & 0.00 & 0.00 \\
+ & & Review All \texttt{TR}/\texttt{CO} & 42,697 & 4,269.7 & \textbf{100.00} & \textbf{100.00} \\
+ & & Fixed ($\tau=0.5$) & 36,714,271 & 34.3 & 44.51 & 30.52 \\
+ & & $F_1$-Optimal & 36,464,083 & 35.0 & 44.89 & 31.97 \\
+ & & Const.\ Cost-Opt. & \textbf{36,953} & 3,695.2 & \textbf{100.00} & \textbf{100.00} \\
+ & & Amt-Aware & 45,803 & 3,469.4 & 99.98 & 98.05 \\
+\cmidrule{2-7}
+ & \multirow{5}{*}{(50, 1.0)} & Review All \texttt{TR}/\texttt{CO} & \textbf{213,487} & 4,269.7 & \textbf{100.00} & \textbf{100.00} \\
+ & & Fixed ($\tau=0.5$) & 36,715,642 & 34.3 & 44.51 & 30.52 \\
+ & & $F_1$-Optimal & 36,465,484 & 35.0 & 44.89 & 31.97 \\
+ & & Const.\ Cost-Opt. & 329,524 & 2,876.1 & 99.72 & 96.93 \\
+ & & Amt-Aware & 311,878 & 2,194.5 & 99.69 & 92.37 \\
+\cmidrule{2-7}
+ & \multirow{5}{*}{(10, 0.7)} & Review All \texttt{TR}/\texttt{CO} & 19,892,598 & 4,269.7 & \textbf{100.00} & \textbf{100.00} \\
+ & & Fixed ($\tau=0.5$) & 45,549,993 & 34.3 & 44.51 & 30.52 \\
+ & & $F_1$-Optimal & 45,374,864 & 35.0 & 44.89 & 31.97 \\
+ & & Const.\ Cost-Opt. & \textbf{19,886,853} & 3,695.2 & \textbf{100.00} & \textbf{100.00} \\
+ & & Amt-Aware & 19,900,430 & 3,333.9 & 99.96 & 97.21 \\
+\midrule
+\multirow{12}{*}{IEEE-CIS} & \multirow{4}{*}{(10, 1.0)} & Fixed ($\tau=0.5$) & 40,036.4 & 181.8 & 27.91 & 38.89 \\
+ & & $F_1$-Optimal & 35,196.6 & 262.7 & 38.56 & 45.90 \\
+ & & Const.\ Cost-Opt. & 24,847.3 & 976.8 & 71.56 & \textbf{70.09} \\
+ & & Amt-Aware & \textbf{19,589.3} & 869.8 & \textbf{79.46} & 57.87 \\
+\cmidrule{2-7}
+ & \multirow{4}{*}{(50, 1.0)} & Fixed ($\tau=0.5$) & 47,306.6 & 181.8 & 27.91 & 38.89 \\
+ & & $F_1$-Optimal & 45,704.5 & 262.7 & 38.56 & 45.90 \\
+ & & Const.\ Cost-Opt. & 46,296.6 & 250.5 & 36.30 & 44.76 \\
+ & & Amt-Aware & \textbf{34,831.9} & 217.4 & \textbf{54.80} & 24.55 \\
+\cmidrule{2-7}
+ & \multirow{4}{*}{(10, 0.7)} & Fixed ($\tau=0.5$) & 44,475.1 & 181.8 & 27.91 & 38.89 \\
+ & & $F_1$-Optimal & 41,330.1 & 262.7 & 38.56 & 45.90 \\
+ & & Const.\ Cost-Opt. & 36,168.2 & 758.9 & 65.84 & \textbf{65.59} \\
+ & & Amt-Aware & \textbf{32,020.8} & 659.2 & \textbf{74.33} & 50.08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig3_cost_tradeoff.png}
+    \caption{Expected Business Cost per 10k transactions (log scale for PaySim, linear for IEEE-CIS) and Alerts per 10k transactions across review costs $c \in \{5, 10, 25, 50\}$ for calibrated LightGBM ($q = 1.0$).}
+    \label{fig2}
+\end{figure*}
+
+\subsection{Computational Latency}
+DuckDB feature engineering processes 6.36M PaySim rows in 27.48~s (0.0043~ms/txn) and 590,540 IEEE-CIS rows in 58.73~s (0.0994~ms/txn). Batched Test inference on Full features requires 0.27~$\mu$s/txn (LightGBM) and 0.83~$\mu$s/txn (MLP) on PaySim, and 61.34~$\mu$s/txn (LightGBM) and 1.75~$\mu$s/txn (MLP) on 457-feature IEEE-CIS (single-transaction latency: 1.075~ms and 1.477~ms for LightGBM; 0.055~ms and 0.036~ms for MLP), demonstrating sub-millisecond batched offline inference latency.
+
+\section{Limitations and Conclusion}
+Four limitations bound this study. First, PaySim is a synthetic simulation whose balance artifacts, restricted fraud types, and late-horizon fraud-rate jump (0.065\% to 0.420\%) limit calibration transfer without online prior recalibration. Second, IEEE-CIS's pre-engineered \texttt{C}/\texttt{D}/\texttt{V} columns are opaque Vesta aggregates whose internal window definitions cannot be independently audited by our Test-mutation suite. Third, while Val-Train and Val-Select separate calibration fitting from threshold selection, Val-Train is shared between model early stopping and calibration fitting, and static chronological splits assume immediate label availability \cite{dalpozzolo2018realistic}. Fourth, we model fixed per-alert costs $c$ rather than capacity-constrained analyst queues.
+
+In conclusion, enforcing past-only window features, Test-mutation verification, and isolated Val-Train / Val-Select splits yields realistic fraud benchmarks free from artificial balance-column inflation. Pairing calibrated probabilities with amount-aware Bayes thresholding ($p_{\mathrm{cal},i} \cdot q \cdot A_i > c$) reduces expected cost and alert volume on real-world e-commerce data (IEEE-CIS) across all tested settings, whereas on synthetic PaySim, a simple domain rule reviewing \texttt{TRANSFER} and \texttt{CASH\_OUT} transactions outperforms amount-aware thresholding at the tested $(c, q)$ operating points.
+
+\section*{Acknowledgment}
+The authors used generative AI coding and writing assistants for pipeline scaffolding and LaTeX prose editing across the manuscript; all experimental executions, statistical analyses, and scientific claims were independently verified by the authors.
+
+\balance
+\begin{thebibliography}{18}
+\bibitem{lopezrojas2016paysim}
+E.~A. Lopez-Rojas, A.~Elmir, and S.~Axelsson, ``PaySim: A financial mobile money simulator for fraud detection,'' in \emph{Proc. 28th Eur. Modeling Simulation Symp. (EMSS)}, Larnaca, Cyprus, 2016, pp. 249--255.
+
+\bibitem{davis2006prroc}
+J.~Davis and M.~Goadrich, ``The relationship between Precision-Recall and ROC curves,'' in \emph{Proc. 23rd Int. Conf. Mach. Learn. (ICML)}, 2006, pp. 233--240.
+
+\bibitem{elkan2001foundations}
+C.~Elkan, ``The foundations of cost-sensitive learning,'' in \emph{Proc. 17th Int. Joint Conf. Artif. Intell. (IJCAI)}, 2001, pp. 973--978.
+
+\bibitem{bahnsen2016feature}
+A.~Correa~Bahnsen, D.~Aouada, A.~Stojanovic, and B.~Ottersten, ``Feature engineering strategies for credit card fraud detection,'' \emph{Expert Syst. Appl.}, vol.~51, pp. 134--142, May 2016.
+
+\bibitem{ieeecis2019}
+IEEE Computational Intelligence Society and Vesta Corporation, ``IEEE-CIS Fraud Detection,'' Kaggle, 2019. [Online]. Available: \url{https://kaggle.com/competitions/ieee-fraud-detection}
+
+\bibitem{kaufman2012leakage}
+S.~Kaufman, S.~Rosset, C.~Perlich, and O.~Stitelman, ``Leakage in data mining: Formulation, detection, and avoidance,'' \emph{ACM Trans. Knowl. Discov. Data}, vol.~6, no.~4, Art.~15, Dec. 2012.
+
+\bibitem{dalpozzolo2014lessons}
+A.~Dal~Pozzolo, O.~Caelen, Y.-A. Le~Borgne, S.~Waterschoot, and G.~Bontempi, ``Learned lessons in credit card fraud detection from a practitioner perspective,'' \emph{Expert Syst. Appl.}, vol.~41, no.~10, pp. 4915--4928, Aug. 2014.
+
+\bibitem{dalpozzolo2018realistic}
+A.~Dal~Pozzolo, G.~Boracchi, O.~Caelen, C.~Alippi, and G.~Bontempi, ``Credit card fraud detection: A realistic modeling and a novel learning strategy,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol.~29, no.~8, pp. 3784--3797, Aug. 2018.
+
+\bibitem{leborgne2022reproducible}
+Y.-A. Le~Borgne, W.~Siblini, B.~Lebichot, and G.~Bontempi, \emph{Reproducible Machine Learning for Credit Card Fraud Detection -- Practical Handbook}. Universit\'e Libre de Bruxelles, 2022.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discov. Data Min. (KDD)}, 2016, pp. 785--794.
+
+\bibitem{ke2017lightgbm}
+G.~Ke \emph{et~al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Advances in Neural Information Processing Systems (NIPS)}, vol.~30, 2017, pp. 3146--3154.
+
+\bibitem{platt1999probabilistic}
+J.~C. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \emph{Advances in Large Margin Classifiers}, MIT Press, 1999, pp. 61--74.
+
+\bibitem{zadrozny2002transforming}
+B.~Zadrozny and C.~Elkan, ``Transforming classifier scores into accurate multiclass probability estimates,'' in \emph{Proc. 8th ACM SIGKDD Int. Conf. Knowl. Discov. Data Min. (KDD)}, 2002, pp. 694--699.
+
+\bibitem{niculescu2005predicting}
+A.~Niculescu-Mizil and R.~Caruana, ``Predicting good probabilities with supervised learning,'' in \emph{Proc. 22nd Int. Conf. Mach. Learn. (ICML)}, 2005, pp. 625--632.
+
+\bibitem{dalpozzolo2015calibrating}
+A.~Dal~Pozzolo, O.~Caelen, R.~A. Johnson, and G.~Bontempi, ``Calibrating probability with undersampling for unbalanced classification,'' in \emph{Proc. IEEE Symp. Ser. Comput. Intell. (SSCI)}, 2015, pp. 159--166.
+
+\bibitem{bahnsen2013icmla}
+A.~Correa~Bahnsen, A.~Stojanovic, D.~Aouada, and B.~Ottersten, ``Cost sensitive credit card fraud detection using Bayes minimum risk,'' in \emph{Proc. 12th Int. Conf. Mach. Learn. Appl. (ICMLA)}, Dec. 2013, pp. 333--338.
+
+\bibitem{bahnsen2014sdm}
+A.~Correa~Bahnsen, D.~Aouada, and B.~Ottersten, ``Improving credit card fraud detection with calibrated probabilities,'' in \emph{Proc. SIAM Int. Conf. Data Mining (SDM)}, Apr. 2014, pp. 677--685.
+
+\bibitem{hoppner2022instance}
+S.~H\"oppner, B.~Baesens, W.~Verbeke, and T.~Verdonck, ``Instance-dependent cost-sensitive learning for detecting transfer fraud,'' \emph{Eur. J. Oper. Res.}, vol.~297, no.~1, pp. 291--300, Feb. 2022.
+\end{thebibliography}
+
+\end{document}

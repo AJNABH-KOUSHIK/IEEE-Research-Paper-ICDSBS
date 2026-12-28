@@ -1,0 +1,578 @@
+{
+  "datasets": {
+    "paysim": {
+      "W1": {
+        "best_iter": 1,
+        "top_15_permutation": [
+          {
+            "feature": "hour_of_day",
+            "mean_pr_auc_drop": 0.08711613242924292,
+            "std_pr_auc_drop": 0.0001135338613129346,
+            "gain_importance": 10614.29944908619
+          },
+          {
+            "feature": "dest_is_merchant",
+            "mean_pr_auc_drop": 0.06370648123657613,
+            "std_pr_auc_drop": 0.0037270588997314713,
+            "gain_importance": 5472.66015625
+          },
+          {
+            "feature": "is_type_CASH_IN",
+            "mean_pr_auc_drop": 0.05067965155334952,
+            "std_pr_auc_drop": 0.002770996693989529,
+            "gain_importance": 3853.9090995788574
+          },
+          {
+            "feature": "is_type_DEBIT",
+            "mean_pr_auc_drop": 0.012340183316987713,
+            "std_pr_auc_drop": 0.001365458729885025,
+            "gain_importance": 630.8730573654175
+          },
+          {
+            "feature": "dest_velocity_6h_to_24h",
+            "mean_pr_auc_drop": 0.00904968009684238,
+            "std_pr_auc_drop": 0.007920726908495972,
+            "gain_importance": 1805.780029296875
+          },
+          {
+            "feature": "is_type_TRANSFER",
+            "mean_pr_auc_drop": 0.006926079058256064,
+            "std_pr_auc_drop": 7.447926239105469e-05,
+            "gain_importance": 1409.489990234375
+          },
+          {
+            "feature": "dest_time_since_last",
+            "mean_pr_auc_drop": 0.00557016207437049,
+            "std_pr_auc_drop": 9.677461621351627e-05,
+            "gain_importance": 9730.485587596893
+          },
+          {
+            "feature": "dest_amt_to_hist_mean",
+            "mean_pr_auc_drop": 0.0022737860136190086,
+            "std_pr_auc_drop": 0.00022021130292611732,
+            "gain_importance": 8176.792882680893
+          },
+          {
+            "feature": "is_type_CASH_OUT",
+            "mean_pr_auc_drop": 0.0019287080655229771,
+            "std_pr_auc_drop": 0.00012790246519731147,
+            "gain_importance": 1787.2249450683594
+          },
+          {
+            "feature": "dest_velocity_1h_to_24h",
+            "mean_pr_auc_drop": 8.324009306271325e-05,
+            "std_pr_auc_drop": 5.6272553811191065e-05,
+            "gain_importance": 387.4330139160156
+          },
+          {
+            "feature": "amount",
+            "mean_pr_auc_drop": 5.670030111612027e-05,
+            "std_pr_auc_drop": 1.5921465175790156e-05,
+            "gain_importance": 20.97565007209778
+          },
+          {
+            "feature": "dest_hist_cnt_log",
+            "mean_pr_auc_drop": 1.6705163288208147e-05,
+            "std_pr_auc_drop": 2.058572969552297e-05,
+            "gain_importance": 32.94888997077942
+          },
+          {
+            "feature": "day_of_week",
+            "mean_pr_auc_drop": 5.036755081043916e-06,
+            "std_pr_auc_drop": 1.5509485118103152e-05,
+            "gain_importance": 703.8114762306213
+          },
+          {
+            "feature": "dest_cnt_24h",
+            "mean_pr_auc_drop": 8.538546125702595e-08,
+            "std_pr_auc_drop": 1.5344483713239363e-07,
+            "gain_importance": 7.765400171279907
+          },
+          {
+            "feature": "orig_time_since_last",
+            "mean_pr_auc_drop": 6.296463688863312e-08,
+            "std_pr_auc_drop": 7.199073635454962e-08,
+            "gain_importance": 1.4643800258636475
+          }
+        ]
+      },
+      "W2": {
+        "best_iter": 21,
+        "top_15_permutation": [
+          {
+            "feature": "log1p_amount",
+            "mean_pr_auc_drop": 0.4289898048528755,
+            "std_pr_auc_drop": 0.002684281256087855,
+            "gain_importance": 47774.18280148506
+          },
+          {
+            "feature": "hour_of_day",
+            "mean_pr_auc_drop": 0.36700020440857894,
+            "std_pr_auc_drop": 0.0026744089347159185,
+            "gain_importance": 36499.84387373924
+          },
+          {
+            "feature": "is_type_CASH_OUT",
+            "mean_pr_auc_drop": 0.29433267855170636,
+            "std_pr_auc_drop": 0.003760436940891966,
+            "gain_importance": 19869.085649967194
+          },
+          {
+            "feature": "dest_is_merchant",
+            "mean_pr_auc_drop": 0.10618594317475612,
+            "std_pr_auc_drop": 0.0032167811966631477,
+            "gain_importance": 8799.131530761719
+          },
+          {
+            "feature": "is_type_CASH_IN",
+            "mean_pr_auc_drop": 0.10331922672235129,
+            "std_pr_auc_drop": 0.00706919794664521,
+            "gain_importance": 4536.6503529548645
+          },
+          {
+            "feature": "is_type_TRANSFER",
+            "mean_pr_auc_drop": 0.09699554685691147,
+            "std_pr_auc_drop": 0.0013736261133296174,
+            "gain_importance": 15754.922088623047
+          },
+          {
+            "feature": "dest_time_since_last",
+            "mean_pr_auc_drop": 0.09331101387057432,
+            "std_pr_auc_drop": 0.009656576057304841,
+            "gain_importance": 37086.958656191826
+          },
+          {
+            "feature": "day_of_week",
+            "mean_pr_auc_drop": 0.03575002932318009,
+            "std_pr_auc_drop": 0.007963041621199598,
+            "gain_importance": 7447.153282403946
+          },
+          {
+            "feature": "hour_sin",
+            "mean_pr_auc_drop": 0.028636932470547032,
+            "std_pr_auc_drop": 0.0004256944547378913,
+            "gain_importance": 7321.21270108223
+          },
+          {
+            "feature": "dest_amt_zscore",
+            "mean_pr_auc_drop": 0.026612909289626525,
+            "std_pr_auc_drop": 0.004140479373736722,
+            "gain_importance": 8837.167919635773
+          },
+          {
+            "feature": "dest_amt_to_hist_mean",
+            "mean_pr_auc_drop": 0.026441993316360324,
+            "std_pr_auc_drop": 0.006671374876090054,
+            "gain_importance": 4745.0550417900085
+          },
+          {
+            "feature": "hour_cos",
+            "mean_pr_auc_drop": 0.007871572690566228,
+            "std_pr_auc_drop": 0.0012143904266133166,
+            "gain_importance": 3911.0380144119263
+          },
+          {
+            "feature": "dest_velocity_6h_to_24h",
+            "mean_pr_auc_drop": 0.00197094211063098,
+            "std_pr_auc_drop": 0.000641144645598525,
+            "gain_importance": 206.01315903663635
+          },
+          {
+            "feature": "dest_cnt_6h",
+            "mean_pr_auc_drop": 0.0016214723009172853,
+            "std_pr_auc_drop": 0.00134544496440853,
+            "gain_importance": 1253.7073514461517
+          },
+          {
+            "feature": "dest_hist_cnt_log",
+            "mean_pr_auc_drop": 0.0006650707761506336,
+            "std_pr_auc_drop": 0.001014018145502014,
+            "gain_importance": 598.1413357257843
+          }
+        ]
+      },
+      "W3": {
+        "best_iter": 21,
+        "top_15_permutation": [
+          {
+            "feature": "log1p_amount",
+            "mean_pr_auc_drop": 0.30936597729021936,
+            "std_pr_auc_drop": 0.007129439268931316,
+            "gain_importance": 49608.4695520401
+          },
+          {
+            "feature": "hour_of_day",
+            "mean_pr_auc_drop": 0.27027966806161413,
+            "std_pr_auc_drop": 0.0061637245398093446,
+            "gain_importance": 42222.78082847595
+          },
+          {
+            "feature": "is_type_CASH_OUT",
+            "mean_pr_auc_drop": 0.2593125400397504,
+            "std_pr_auc_drop": 0.015535932269269512,
+            "gain_importance": 21257.787299394608
+          },
+          {
+            "feature": "dest_time_since_last",
+            "mean_pr_auc_drop": 0.08350666899237467,
+            "std_pr_auc_drop": 0.005993011048033725,
+            "gain_importance": 40226.310960412025
+          },
+          {
+            "feature": "is_type_TRANSFER",
+            "mean_pr_auc_drop": 0.08248080366488936,
+            "std_pr_auc_drop": 0.002170511660373376,
+            "gain_importance": 16947.308868408203
+          },
+          {
+            "feature": "dest_is_merchant",
+            "mean_pr_auc_drop": 0.07362328870309413,
+            "std_pr_auc_drop": 0.008087717980773979,
+            "gain_importance": 5372.894193649292
+          },
+          {
+            "feature": "is_type_CASH_IN",
+            "mean_pr_auc_drop": 0.06663306306317975,
+            "std_pr_auc_drop": 0.016341758620221716,
+            "gain_importance": 3437.6348416805267
+          },
+          {
+            "feature": "dest_amt_to_hist_mean",
+            "mean_pr_auc_drop": 0.05289213162896583,
+            "std_pr_auc_drop": 0.013672919009721446,
+            "gain_importance": 10811.057611465454
+          },
+          {
+            "feature": "hour_sin",
+            "mean_pr_auc_drop": 0.023536673913919892,
+            "std_pr_auc_drop": 0.00085526242236977,
+            "gain_importance": 8702.331862211227
+          },
+          {
+            "feature": "hour_cos",
+            "mean_pr_auc_drop": 0.0031196618761565507,
+            "std_pr_auc_drop": 0.002300548816567868,
+            "gain_importance": 3047.270865082741
+          },
+          {
+            "feature": "amount",
+            "mean_pr_auc_drop": 0.0027518578786051386,
+            "std_pr_auc_drop": 0.00353438119914912,
+            "gain_importance": 7950.170537471771
+          },
+          {
+            "feature": "dest_velocity_6h_to_24h",
+            "mean_pr_auc_drop": 0.0027361741857101864,
+            "std_pr_auc_drop": 0.0005091659162321309,
+            "gain_importance": 314.38930320739746
+          },
+          {
+            "feature": "dest_amt_zscore",
+            "mean_pr_auc_drop": 0.002357929913525699,
+            "std_pr_auc_drop": 0.0014701859787991803,
+            "gain_importance": 2218.255947113037
+          },
+          {
+            "feature": "dest_velocity_1h_to_24h",
+            "mean_pr_auc_drop": 0.0009241620162085221,
+            "std_pr_auc_drop": 0.001207704983024948,
+            "gain_importance": 299.3019964694977
+          },
+          {
+            "feature": "dest_cnt_24h",
+            "mean_pr_auc_drop": 2.4477346195113845e-06,
+            "std_pr_auc_drop": 8.696695003677862e-06,
+            "gain_importance": 110.88514852523804
+          }
+        ]
+      }
+    },
+    "ieee_cis": {
+      "W1": {
+        "best_iter": 262,
+        "top_15_permutation": [
+          {
+            "feature": "C1",
+            "mean_pr_auc_drop": 0.05966285048419321,
+            "std_pr_auc_drop": 0.002266183799271415,
+            "gain_importance": 10646.550985097885
+          },
+          {
+            "feature": "amount",
+            "mean_pr_auc_drop": 0.019019085707761268,
+            "std_pr_auc_drop": 0.0014970224536809131,
+            "gain_importance": 5668.859880447388
+          },
+          {
+            "feature": "C8",
+            "mean_pr_auc_drop": 0.01643200718324182,
+            "std_pr_auc_drop": 0.0007622938915588677,
+            "gain_importance": 9479.992325305939
+          },
+          {
+            "feature": "C14",
+            "mean_pr_auc_drop": 0.015309861661368237,
+            "std_pr_auc_drop": 0.0016319903882593106,
+            "gain_importance": 12683.34309887886
+          },
+          {
+            "feature": "C13",
+            "mean_pr_auc_drop": 0.010544888736899108,
+            "std_pr_auc_drop": 0.002131668324003049,
+            "gain_importance": 13464.93049287796
+          },
+          {
+            "feature": "P_emaildomain",
+            "mean_pr_auc_drop": 0.008122191410106469,
+            "std_pr_auc_drop": 0.002783045162733888,
+            "gain_importance": 5259.062988042831
+          },
+          {
+            "feature": "D2",
+            "mean_pr_auc_drop": 0.0075489498248256055,
+            "std_pr_auc_drop": 0.001799660910579907,
+            "gain_importance": 8646.430955410004
+          },
+          {
+            "feature": "R_emaildomain",
+            "mean_pr_auc_drop": 0.006938321524103119,
+            "std_pr_auc_drop": 0.0007130818543054042,
+            "gain_importance": 6151.870797872543
+          },
+          {
+            "feature": "V317",
+            "mean_pr_auc_drop": 0.004195433383933504,
+            "std_pr_auc_drop": 0.0005826393534942096,
+            "gain_importance": 11104.908079862595
+          },
+          {
+            "feature": "V258",
+            "mean_pr_auc_drop": 0.0036901805427341783,
+            "std_pr_auc_drop": 0.00036272109631696876,
+            "gain_importance": 11841.908762693405
+          },
+          {
+            "feature": "addr1",
+            "mean_pr_auc_drop": 0.0036764986761268492,
+            "std_pr_auc_drop": 2.414368764773534e-05,
+            "gain_importance": 7912.387606859207
+          },
+          {
+            "feature": "c1_hist_cnt_log",
+            "mean_pr_auc_drop": 0.0027374161469312743,
+            "std_pr_auc_drop": 0.0012830252789069131,
+            "gain_importance": 3487.02890253067
+          },
+          {
+            "feature": "c1_amt_zscore",
+            "mean_pr_auc_drop": 0.0023911510571348695,
+            "std_pr_auc_drop": 0.0007440084176680449,
+            "gain_importance": 2639.5436396598816
+          },
+          {
+            "feature": "C4",
+            "mean_pr_auc_drop": 0.0021136056466748063,
+            "std_pr_auc_drop": 0.00035820295009675166,
+            "gain_importance": 9802.453877449036
+          },
+          {
+            "feature": "c12_time_since_last",
+            "mean_pr_auc_drop": 0.0012479486474591035,
+            "std_pr_auc_drop": 0.000429241883105322,
+            "gain_importance": 1139.4469664096832
+          }
+        ]
+      },
+      "W2": {
+        "best_iter": 418,
+        "top_15_permutation": [
+          {
+            "feature": "C1",
+            "mean_pr_auc_drop": 0.0829660859784533,
+            "std_pr_auc_drop": 0.004378428683336274,
+            "gain_importance": 18048.88731133938
+          },
+          {
+            "feature": "C14",
+            "mean_pr_auc_drop": 0.0383461285949247,
+            "std_pr_auc_drop": 0.002321633605215278,
+            "gain_importance": 20618.415068387985
+          },
+          {
+            "feature": "amount",
+            "mean_pr_auc_drop": 0.03387539322814067,
+            "std_pr_auc_drop": 0.001346231232670131,
+            "gain_importance": 8123.417673110962
+          },
+          {
+            "feature": "C13",
+            "mean_pr_auc_drop": 0.030767973284002825,
+            "std_pr_auc_drop": 0.0009362116327682607,
+            "gain_importance": 19340.605385780334
+          },
+          {
+            "feature": "D2",
+            "mean_pr_auc_drop": 0.011822618389266829,
+            "std_pr_auc_drop": 0.0009100891559359527,
+            "gain_importance": 10537.499138355255
+          },
+          {
+            "feature": "P_emaildomain",
+            "mean_pr_auc_drop": 0.009923177213759274,
+            "std_pr_auc_drop": 0.0011732046518750105,
+            "gain_importance": 7735.026189923286
+          },
+          {
+            "feature": "D15",
+            "mean_pr_auc_drop": 0.0071019352941471174,
+            "std_pr_auc_drop": 0.0005797776223796055,
+            "gain_importance": 7431.871771812439
+          },
+          {
+            "feature": "card5",
+            "mean_pr_auc_drop": 0.006410147953170964,
+            "std_pr_auc_drop": 0.0007564957320070787,
+            "gain_importance": 6455.59564948082
+          },
+          {
+            "feature": "addr1",
+            "mean_pr_auc_drop": 0.005466683777705872,
+            "std_pr_auc_drop": 0.00032261641679891403,
+            "gain_importance": 12342.903071165085
+          },
+          {
+            "feature": "D10",
+            "mean_pr_auc_drop": 0.004548394054373277,
+            "std_pr_auc_drop": 0.001433379908611648,
+            "gain_importance": 6766.32027721405
+          },
+          {
+            "feature": "c12_cnt_24h",
+            "mean_pr_auc_drop": 0.00429592001801508,
+            "std_pr_auc_drop": 0.000733320515796573,
+            "gain_importance": 4502.807199478149
+          },
+          {
+            "feature": "C8",
+            "mean_pr_auc_drop": 0.004203370315393751,
+            "std_pr_auc_drop": 0.0003361414426756987,
+            "gain_importance": 11699.531335830688
+          },
+          {
+            "feature": "C4",
+            "mean_pr_auc_drop": 0.003333693202844675,
+            "std_pr_auc_drop": 0.00039288911575611005,
+            "gain_importance": 10718.296467542648
+          },
+          {
+            "feature": "V258",
+            "mean_pr_auc_drop": 0.002884534795488336,
+            "std_pr_auc_drop": 0.00043690319143948204,
+            "gain_importance": 34041.341722011566
+          },
+          {
+            "feature": "V317",
+            "mean_pr_auc_drop": 0.0025494944292110042,
+            "std_pr_auc_drop": 0.0006939717194822342,
+            "gain_importance": 12678.70149564743
+          }
+        ]
+      },
+      "W3": {
+        "best_iter": 411,
+        "top_15_permutation": [
+          {
+            "feature": "C1",
+            "mean_pr_auc_drop": 0.07388772379878472,
+            "std_pr_auc_drop": 0.0025079555350566653,
+            "gain_importance": 23016.688051462173
+          },
+          {
+            "feature": "amount",
+            "mean_pr_auc_drop": 0.02533587772656957,
+            "std_pr_auc_drop": 0.0007300282053042374,
+            "gain_importance": 9191.45377111435
+          },
+          {
+            "feature": "C14",
+            "mean_pr_auc_drop": 0.02277338719782514,
+            "std_pr_auc_drop": 0.0016960204780437813,
+            "gain_importance": 26141.430490255356
+          },
+          {
+            "feature": "C13",
+            "mean_pr_auc_drop": 0.022163218927235162,
+            "std_pr_auc_drop": 0.001483065792449302,
+            "gain_importance": 21693.615689992905
+          },
+          {
+            "feature": "card6",
+            "mean_pr_auc_drop": 0.019598813433187073,
+            "std_pr_auc_drop": 0.002206374175163689,
+            "gain_importance": 7343.903579711914
+          },
+          {
+            "feature": "addr1",
+            "mean_pr_auc_drop": 0.010694912656888747,
+            "std_pr_auc_drop": 0.0003783502922959676,
+            "gain_importance": 14679.431005716324
+          },
+          {
+            "feature": "D15",
+            "mean_pr_auc_drop": 0.00987271101364636,
+            "std_pr_auc_drop": 0.0021558968813260417,
+            "gain_importance": 9061.90507030487
+          },
+          {
+            "feature": "D2",
+            "mean_pr_auc_drop": 0.007961966626139719,
+            "std_pr_auc_drop": 0.0015359822312465041,
+            "gain_importance": 12135.273714542389
+          },
+          {
+            "feature": "C8",
+            "mean_pr_auc_drop": 0.007252678000276884,
+            "std_pr_auc_drop": 0.00018531681167765552,
+            "gain_importance": 10587.905412197113
+          },
+          {
+            "feature": "V258",
+            "mean_pr_auc_drop": 0.007042724046897948,
+            "std_pr_auc_drop": 0.00015146761738245293,
+            "gain_importance": 59169.75704932213
+          },
+          {
+            "feature": "V317",
+            "mean_pr_auc_drop": 0.004298460733016947,
+            "std_pr_auc_drop": 0.00026740848984045445,
+            "gain_importance": 12644.338203668594
+          },
+          {
+            "feature": "c12_hist_cnt_log",
+            "mean_pr_auc_drop": 0.004207278152730365,
+            "std_pr_auc_drop": 0.0008463852501068717,
+            "gain_importance": 5526.858779191971
+          },
+          {
+            "feature": "c1_hist_cnt_log",
+            "mean_pr_auc_drop": 0.003528664571323503,
+            "std_pr_auc_drop": 0.0005108809117034272,
+            "gain_importance": 7335.247427225113
+          },
+          {
+            "feature": "c1_past_unique_c2",
+            "mean_pr_auc_drop": 0.003061835075594247,
+            "std_pr_auc_drop": 0.0008422742720998196,
+            "gain_importance": 3276.7330253124237
+          },
+          {
+            "feature": "c12_cnt_24h",
+            "mean_pr_auc_drop": 0.0029456382492146402,
+            "std_pr_auc_drop": 0.0008092136096930879,
+            "gain_importance": 4164.587223768234
+          }
+        ]
+      }
+    }
+  }
+}

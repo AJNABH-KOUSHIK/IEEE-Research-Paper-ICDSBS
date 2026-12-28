@@ -1,0 +1,277 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{balance}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/v2/}}
+
+\begin{document}
+
+\title{Leakage-Aware Temporal-Behavioral Modeling and Capacity-Constrained Cost Optimization for Fraud Detection}
+
+\author{\IEEEauthorblockN{Anonymous Authors}}
+
+\maketitle
+
+\begin{abstract}
+Financial fraud detection systems operate under extreme class skew, temporal drift, verification latency, and strict analyst review budgets, yet published evaluations frequently rely on static chronological splits, immediate label assumptions, and unconstrained thresholds. This paper presents a leakage-controlled rolling-origin evaluation and capacity-constrained decision framework across two public benchmarks: PaySim (6.36 million mobile-money transactions) and IEEE-CIS (590,540 e-commerce transactions). At each rolling cutoff across three future windows, we enforce six disjoint chronological partitions separating model training, early stopping, calibration fitting, calibrator selection, capacity-policy tuning, and future testing, while simulating verification delays of 0--7 days on PaySim and 0--30 days on IEEE-CIS. Past-only temporal, behavioral, and relational features are computed via bounded SQL windows excluding same-timestamp peers and verified by cross-entity and future-mutation tests. On IEEE-CIS, LightGBM maintains stable ranking across 30-day label delays (PR-AUC 0.5221$\to$0.4992 in W1; 0.5128$\to$0.4900 in W3), whereas on PaySim a 7-day delay causes severe degradation in W2 (0.4403$\to$0.1067) due to abrupt prevalence shift. Under daily review caps $K \in \{50, 100, 250, 500\}$, expected-value prioritization ($S_i = p_{\mathrm{cal},i} \cdot q \cdot A_i - c > 0$) significantly outperforms matched-budget probability-only and amount-only triage across all IEEE-CIS windows ($p = 1.000$ via $B=1{,}000$ daily block bootstrap; +33.9\% to +42.8\% net value per 10k transactions at $K^*$) and improves net value on PaySim W2--W3 ($p \ge 0.999$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Financial fraud detection, data leakage, rolling-origin evaluation, label delay, probability calibration, capacity-constrained optimization.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Automated fraud detection is a core risk-control component in digital payment and e-commerce business systems. Production fraud pipelines face five coupled operational constraints: (i) extreme class imbalance (0.1\%--3.5\% fraud); (ii) temporal non-stationarity and prior probability shift; (iii) susceptibility to temporal, entity, and post-event leakage during feature engineering; (iv) verification latency, where true fraud labels arrive days or weeks after authorization \cite{dalpozzolo2018realistic}; and (v) bounded human review capacity $K$ alerts per day \cite{carcillo2018streaming}.
+
+Offline academic evaluations often mischaracterize deployment performance by ignoring these constraints. First, random splits or unrestricted rolling aggregations leak future entity behavior, and benchmarks such as PaySim \cite{lopezrojas2016paysim} expose pre- and post-transaction balance fields (\texttt{oldbalanceOrg}, \texttt{newbalanceOrig}, \texttt{oldbalanceDest}, \texttt{newbalanceDest}) whose deterministic artifacts are altered by PaySim's fraud-cancellation logic. Second, assuming immediate label availability at training cutoffs masks degradation under chargeback delays. Third, unconstrained cost-sensitive rules ($p_{\mathrm{cal},i} \cdot q \cdot A_i > c$) \cite{elkan2001foundations,bahnsen2013icmla,hoppner2022instance} can generate unmanageable alert volumes when transaction amounts are large relative to review cost $c$.
+
+We address these gaps through an integrated, leakage-audited empirical framework (Fig.~\ref{fig:arch}) with four contributions:
+\begin{enumerate}
+    \item \textbf{Leakage-Controlled Causal & Relational Features:} Using DuckDB \texttt{RANGE BETWEEN ... PRECEDING AND 1 PRECEDING} windows and past-only entity-degree joins, we exclude same-timestamp peers and verify invariance under future-mutation, cross-entity, and train-inference parity tests. We also quantify PaySim's balance-leakage inflation (+174.9\% PR-AUC) and prune exact-collinear origin features ($r = 1.000$).
+    \item \textbf{Six-Partition Rolling-Origin Protocol with Label Delays:} Across three rolling windows on PaySim and IEEE-CIS \cite{ieeecis2019}, we isolate model training, early stopping, calibration fitting, calibrator selection, policy/$K$ tuning, and future testing while simulating 0--7 day (PaySim) and 0--30 day (IEEE-CIS) verification delays.
+    \item \textbf{Capacity-Constrained Expected-Value Triage:} We evaluate daily top-$K$ expected-value ranking ($S_i = p_{\mathrm{cal},i} \cdot q \cdot A_i - c > 0$) against matched-budget probability-only and amount-only baselines across $K \in \{50, 100, 250, 500\}$.
+    \item \textbf{Rigorous Uncertainty Quantification:} We pair $B=1{,}000$ daily temporal block bootstrap confidence intervals with 5-seed optimization variance to separate temporal drift from stochastic initialization noise.
+\end{enumerate}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig_v2_architecture.png}
+    \caption{End-to-end leakage-controlled rolling-origin evaluation, six-partition calibration isolation, and capacity-constrained decision architecture.}
+    \label{fig:arch}
+\end{figure*}
+
+\section{Related Work}
+\subsection{Data Leakage, Drift, and Verification Latency}
+Kaufman et al.\ \cite{kaufman2012leakage} formalized learn-predict leakage, showing how unavailable future or target-derived predictors inflate offline metrics. In credit card fraud, Dal Pozzolo et al.\ \cite{dalpozzolo2014lessons,dalpozzolo2018realistic} established the necessity of chronological evaluation with precision-recall metrics \cite{davis2006prroc} and formalized verification latency, where investigator feedback and delayed chargebacks govern label availability. Le Borgne et al.\ \cite{leborgne2022reproducible} systematized sequential evaluation and reproducible benchmarking. We extend these principles with SQL same-timestamp exclusion, cross-entity mutation tests, and rolling-origin label-delay sweeps on public benchmarks.
+
+\subsection{Temporal-Behavioral Features and Alert Budgets}
+Sliding-window aggregations and periodic time encodings capture velocity bursts and spending anomalies \cite{bahnsen2016feature}. Gradient-boosted decision trees---XGBoost \cite{chen2016xgboost} and LightGBM \cite{ke2017lightgbm}---remain competitive tabular baselines due to native missing-value handling and histogram scalability. Under bounded human review capacity, Carcillo et al.\ \cite{carcillo2018streaming} formalized streaming active learning and Precision@K alert budgets, though focusing on alert precision rather than monetary expected net value.
+
+\subsection{Probability Calibration and Cost-Sensitive Decisions}
+Elkan \cite{elkan2001foundations} proved that cost-optimal decisions require calibrated posterior probabilities rather than arbitrary resampling. Platt scaling \cite{platt1999probabilistic} and isotonic regression \cite{zadrozny2002transforming,niculescu2005predicting} align classifier scores with empirical event rates, while Dal Pozzolo et al.\ \cite{dalpozzolo2015calibrating} and Saerens et al.\ \cite{saerens2002adjusting} (extended by Lipton et al.\ \cite{lipton2018detecting}) analyzed calibration under imbalance and prior probability shift. In fraud detection, Bahnsen et al.\ \cite{bahnsen2013icmla,bahnsen2014sdm} and Höppner et al.\ \cite{hoppner2022instance} introduced instance-dependent Bayes minimum-risk decisions ($p_{\mathrm{cal},i} \cdot q \cdot A_i > c$). We bridge these streams by evaluating capacity-constrained expected-value ranking under rolling label delays and prior shift.
+
+\section{Proposed Methodology}
+\subsection{Rolling-Origin Timeline, Label Delays, and Six Partitions}
+Let $\mathcal{D} = \{(x_i, t_i, A_i, y_i)\}_{i=1}^N$ denote a chronologically ordered transaction stream. For each rolling cutoff $T_{\mathrm{cut}}$ and simulated verification delay $\Delta \ge 0$, only labels with $t_i \le T_{\mathrm{lab}} = T_{\mathrm{cut}} - \Delta$ are observable at decision time. Transactions in the delay gap $(T_{\mathrm{lab}}, T_{\mathrm{cut}}]$ remain unlabeled and are excluded from supervised fitting, though they remain eligible as unlabeled past-only feature history for subsequent transactions.
+
+Within $\{i : t_i \le T_{\mathrm{lab}}\}$, we enforce six strictly disjoint chronological partitions (no timestamp spans two partitions):
+\begin{enumerate}
+    \item \textbf{P1 (Model Train, 65\%):} Fits model parameters, median imputers, \texttt{StandardScaler}, and ordinal encoders.
+    \item \textbf{P2 (Early Stopping, 10\%):} Governs GBDT/MLP early stopping via prior-invariant AUC or BCE loss.
+    \item \textbf{P3 (Calibration Fit, 10\%):} Fits Platt sigmoid and isotonic regression on frozen P1/P2 models.
+    \item \textbf{P4 (Calibrator Select, 7.5\%):} Selects among raw, sigmoid, and isotonic scores by lowest Brier score.
+    \item \textbf{P5 (Policy \& $K$ Select, 7.5\%):} Selects daily capacity $K^* \in \{50, 100, 250, 500\}$ maximizing expected net value.
+    \item \textbf{P6 (Future Test, $(T_{\mathrm{cut}}, T_{\mathrm{end}}]$):} Frozen out-of-time evaluation.
+\end{enumerate}
+
+\subsection{Past-Only Features and Collinearity Pruning}
+Features use zero labels ($y_i$) and zero raw IDs (\texttt{nameOrig}, \texttt{nameDest}, \texttt{TransactionID}, \texttt{card1}, \texttt{card2}). Using audited entity keys (\texttt{nameDest}/\texttt{nameOrig} for PaySim; \texttt{card1\_card2}/\texttt{card1} for IEEE-CIS), we construct:
+\begin{itemize}
+    \item \textbf{Group A (Base):} Safe transaction attributes ($A_i$, $\log(1+A_i)$, type/product flags, cyclical time encodings, and IEEE-CIS \texttt{C}/\texttt{D}/\texttt{M}/\texttt{V}/identity attributes). PaySim's \texttt{isFlaggedFraud} and balance columns are excluded.
+    \item \textbf{Group B (Temporal):} Past-only $1\text{h}, 6\text{h}, 24\text{h}$ counts and \texttt{time\_since\_last} via DuckDB \texttt{RANGE BETWEEN w PRECEDING AND 1 PRECEDING}, defaulting to $0$ and \texttt{NaN} for first-seen entities.
+    \item \textbf{Group C (Behavioral):} Past expanding \texttt{is\_first\_seen}, \texttt{amt\_to\_hist\_mean}, \texttt{amt\_zscore} ($\ge 2$ prior transactions; \texttt{NaN} otherwise), and velocity ratios. Because \texttt{nameOrig} repeats in only 0.29\% of PaySim rows, \texttt{orig\_velocity\_1h\_to\_24h}, \texttt{orig\_velocity\_6h\_to\_24h} ($r = 1.000$), and \texttt{orig\_hist\_cnt\_log} ($r = -0.9997$) are pruned.
+    \item \textbf{Group D (Relational):} Past-only unique partner degree (\texttt{dest\_past\_unique\_orig}, \texttt{orig\_past\_unique\_dest} on PaySim; \texttt{c1\_past\_unique\_c2}, \texttt{c12\_past\_unique\_addr1} on IEEE-CIS) computed via DuckDB \texttt{ASOF} joins at $t_i - 1$, yielding 33 active features on PaySim and 460 on IEEE-CIS.
+\end{itemize}
+
+\subsection{Models, Calibration, and Capacity-Constrained Policies}
+We benchmark Logistic Regression (\texttt{max\_iter=1000}), Random Forest (100 trees, \texttt{max\_depth=16/18}), XGBoost (\texttt{hist}, \texttt{max\_depth=6}, up to 2,000 trees), a mini-batch \texttt{float32} Adam MLP (up to 30 epochs), and LightGBM (\texttt{num\_leaves=63}, up to 2,000 trees). At 0d delay across W1--W3 we train all five models; across all delay regimes we evaluate LightGBM and MLP. To quantify initialization variance separately from temporal drift, we run 5 random seeds (\texttt{42--46}) on W2 (0d).
+
+Given P4-selected calibrated probability $p_{\mathrm{cal},i}$, transaction amount $A_i$, review cost $c = 10$, and interception probability $q = 1.0$, the expected net benefit of flagging transaction $i$ is:
+\begin{equation}
+    S_i = p_{\mathrm{cal},i} \cdot q \cdot A_i - c.
+    \label{eq:score}
+\end{equation}
+For each day $d$, the **Capacity-Constrained EV (\texttt{Cap-EV})** policy selects transactions with $S_i > 0$ ranked descending by $S_i$, up to daily capacity $K \in \{50, 100, 250, 500\}$. Let $n_d \le K$ be the exact number flagged by \texttt{Cap-EV} on day $d$. To ensure strictly equal review budgets, **Matched-Budget Prob-Only** flags the top $n_d$ transactions ranked by $p_{\mathrm{cal},i}$, and **Matched-Budget Amt-Only** flags the top $n_d$ by $A_i$. We evaluate Fraud Value Captured ($\text{FVC} = \sum A_i y_i d_i / \sum A_i y_i$), $\text{Precision@K}$, and Net Value per 10k transactions ($\text{NV/10k} = \frac{10^4}{N}\sum (q A_i y_i d_i - c d_i)$).
+
+\section{Experimental Setup}
+\subsection{Rolling Windows, Label Delays, and Timeline Audit}
+PaySim \cite{lopezrojas2016paysim} (6,362,620 rows; 0.129\% fraud) uses hourly integer \texttt{step} (`1..743`, 30.96 days), supporting delays $\Delta \in \{0\text{d}, 1\text{d}, 3\text{d}, 7\text{d}\}$ (a 30d delay is infeasible on a 31-day span). IEEE-CIS \cite{ieeecis2019} (590,540 rows; 3.499\% fraud) uses second-level \texttt{TransactionDT} (182.0 days), supporting $\Delta \in \{0\text{d}, 1\text{d}, 7\text{d}, 30\text{d}\}$. Table~\ref{tab:windows} lists exact P1--P6 partition counts at $\Delta = 0\text{d}$. Note PaySim's pronounced fraud-rate shift across windows (0.109\% in W1 P6 $\to$ 0.694\% in W2 P6 $\to$ 1.140\% in W3 P6), whereas IEEE-CIS remains near 3.47\%--3.93\%.
+
+\begin{table}[t]
+\centering
+\caption{Rolling-Origin Window Partitions ($\Delta = 0\text{d}$)}
+\label{tab:windows}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Win & $T_{\mathrm{cut}} \to T_{\mathrm{end}}$ & P1 Train (Frauds) & P3--P5 (Frauds) & P6 Test (Frauds) \\
+\midrule
+\multirow{3}{*}{PaySim} & W1 & 336$\to$456 & 3,113,906 (2,659) & 1,199,423 (822) & 1,234,941 (1,346) \\
+ & W2 & 456$\to$576 & 3,921,810 (3,235) & 1,498,798 (1,450) & 181,478 (1,260) \\
+ & W3 & 576$\to$743 & 4,042,474 (3,393) & 1,532,718 (2,652) & 161,426 (1,840) \\
+\midrule
+\multirow{3}{*}{IEEE-CIS} & W1 & d90$\to$d120 & 203,173 (6,114) & 78,144 (3,122) & 98,027 (3,849) \\
+ & W2 & d120$\to$d150 & 266,891 (8,885) & 102,650 (4,000) & 85,304 (2,962) \\
+ & W3 & d150$\to$d183 & 322,338 (10,960) & 123,976 (4,745) & 94,635 (3,282) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Leakage Verification and Temporal Block Bootstrap}
+Both the original future-mutation suite (3/3 passed) and our extended leakage suite (4/4 passed) verified: (i) cross-entity isolation between entities; (ii) P4/P5/Gap/P6 mutation invariance on P1--P3; (iii) non-overlapping six-partition enforcement; and (iv) single-row vs.\ batch preprocessing parity within $10^{-6}$. Because transaction streams exhibit intra-day bursts, we compute 95\% confidence intervals and paired policy comparisons via **daily temporal block bootstrap** ($B = 1{,}000$ contiguous day blocks resampled with replacement).
+
+\section{Results and Discussion}
+\subsection{Rolling-Origin Ranking and Multi-Seed Variance}
+Table~\ref{tab:rolling} reports P6 Test PR-AUC across W1--W3 ($\Delta = 0\text{d}$) with daily block-bootstrap 95\% CIs and W2 5-seed mean $\pm$ std. On PaySim, MLP leads in W2 (0.5915) and W3 (0.6564), with tight 5-seed variance (0.5805 $\pm$ 0.0174 in W2), while LightGBM and XGBoost improve steadily as later history accumulates (LGBM: 0.1252 in W1 $\to$ 0.4403 in W2 $\to$ 0.5269 in W3). Notably, in PaySim W1, P2 early stopping on AUC halted LightGBM at 1 tree, yielding wider uncertainty; we report this negative result transparently. On IEEE-CIS, LightGBM (0.4900 $\pm$ 0.0021 in W2) and XGBoost (0.4840 $\pm$ 0.0032) consistently lead across all three windows (0.4907--0.5221), with negligible seed variance.
+
+\begin{table}[t]
+\centering
+\caption{Rolling P6 Test PR-AUC ($\Delta = 0\text{d}$, Daily Block-Bootstrap 95\% CI) and W2 5-Seed Mean $\pm$ Std}
+\label{tab:rolling}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{llcccc}
+\toprule
+Data & Model & W1 [95\% CI] & W2 [95\% CI] & W3 [95\% CI] & W2 5-Seed \\
+\midrule
+\multirow{5}{*}{PaySim} & LogReg & 0.235 [0.17,0.39] & 0.396 [0.35,0.45] & 0.479 [0.42,0.63] & --- \\
+ & RF & 0.215 [0.15,0.33] & 0.275 [0.18,0.50] & 0.365 [0.27,0.56] & 0.312$\pm$.024 \\
+ & XGB & \textbf{0.472} [0.39,0.57] & 0.436 [0.33,0.59] & 0.456 [0.36,0.64] & 0.464$\pm$.019 \\
+ & MLP & 0.327 [0.24,0.51] & \textbf{0.592} [0.52,0.66] & \textbf{0.656} [0.58,0.78] & \textbf{0.581}$\pm$.017 \\
+ & LGBM & 0.125 [0.11,0.20] & 0.440 [0.34,0.59] & 0.527 [0.44,0.67] & 0.445$\pm$.018 \\
+\midrule
+\multirow{5}{*}{IEEE} & LogReg & 0.388 [0.34,0.44] & 0.410 [0.36,0.46] & 0.326 [0.28,0.37] & --- \\
+ & RF & 0.478 [0.44,0.52] & 0.448 [0.40,0.50] & 0.421 [0.36,0.48] & 0.446$\pm$.003 \\
+ & XGB & \textbf{0.525} [0.48,0.56] & 0.486 [0.44,0.54] & 0.502 [0.46,0.54] & 0.484$\pm$.003 \\
+ & MLP & 0.424 [0.38,0.47] & 0.407 [0.36,0.46] & 0.413 [0.37,0.45] & 0.406$\pm$.007 \\
+ & LGBM & 0.522 [0.48,0.56] & \textbf{0.491} [0.44,0.54] & \textbf{0.513} [0.47,0.55] & \textbf{0.490}$\pm$.002 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Impact of Simulated Label Delays}
+Fig.~\ref{fig:delay} illustrates P6 PR-AUC across $\Delta$. On IEEE-CIS, LightGBM exhibits graceful degradation even at a 30-day label delay: W1 drops from 0.5221 (0d) to 0.4992 (30d), W2 from 0.4907 to 0.4814, and W3 from 0.5128 to 0.4900, whereas MLP drops more noticeably in W3 (0.4130 $\to$ 0.3730). On PaySim, a 7-day delay (nearly a quarter of the 31-day horizon) pushes $T_{\mathrm{lab}}$ in W2 back to `step 288`, before the mid-horizon shift, causing sharp drops for both LightGBM (0.4403 $\to$ 0.1067) and MLP (0.5915 $\to$ 0.1206). By W3 ($T_{\mathrm{lab}}=408$), MLP recovers resilience across 0d--7d delays (0.6564 $\to$ 0.6577), while LightGBM declines moderately (0.5269 $\to$ 0.4671).
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig_v2_rolling_delay.png}
+    \caption{Rolling-origin P6 Test PR-AUC across windows W1--W3 and simulated label delays ($\Delta$) for LightGBM and MLP.}
+    \label{fig:delay}
+\end{figure*}
+
+\subsection{Permutation Importance Stability & Balance Leakage}
+Across W1--W3 on P4, IEEE-CIS permutation importance is highly stable: \texttt{C1}, \texttt{amount}, \texttt{C14}, and \texttt{C13} appear in the top five across all three windows. On PaySim, W1 relies on \texttt{hour\_of\_day} and \texttt{dest\_is\_merchant}, while W2--W3 stabilize on \texttt{log1p\_amount}, \texttt{hour\_of\_day}, \texttt{is\_type\_CASH\_OUT}, and past-only \texttt{dest\_time\_since\_last} (+0.0835 PR-AUC drop in W3). Separately, our PaySim balance-leakage control confirms that re-introducing pre/post-transaction balance fields inflates LightGBM PR-AUC from 0.3539 to 0.9730 (+174.9\%), underscoring why strict balance exclusion is essential.
+
+\subsection{Capacity-Constrained Cost Optimization & Calibration}
+Table~\ref{tab:cap} and Fig.~\ref{fig:cap} compare \texttt{Cap-EV} ($S_i = p_{\mathrm{cal},i} \cdot q \cdot A_i - c > 0$) against Matched-Budget Prob-Only and Amt-Only baselines for LightGBM at $c = 10, q = 1.0$. On IEEE-CIS, P3/P4 calibration reduces Test ECE in W2 from 0.0069 to 0.0019, and \texttt{Cap-EV} outperforms both matched-budget baselines across all three windows and capacities: at P5-selected $K^*$, Net Value per 10k transactions rises by +42.8\% in W1 (39,848.3 vs.\ 27,896.4 Prob-Only), +39.2\% in W2 (35,804.1 vs.\ 25,727.3), and +33.9\% in W3 (31,453.6 vs.\ 23,494.0), with daily block-bootstrap $p(\text{EV} > \text{Prob}) = 1.000$ in every window and at $K = 100$. On PaySim, where unconstrained $S_i > 0$ would flood operations, capping daily alerts at $K = 100$ or $K^* = 500$ keeps workloads bounded while \texttt{Cap-EV} achieves 73.5\%--96.4\% FVC and significantly outperforms Prob-Only in W2 and W3 ($p \ge 0.999$; W1 $K=500^*$ crosses zero with $p = 0.958$).
+
+\begin{table}[t]
+\centering
+\caption{Capacity-Constrained Policy Comparison (LightGBM, $\Delta=0\text{d}$, $c=10, q=1.0$)}
+\label{tab:cap}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llrrrrr}
+\toprule
+Data & Win ($K$) & EV NV/10k & Prob NV/10k & Amt NV/10k & EV FVC & $p(\text{EV}>\text{Prob})$ \\
+\midrule
+\multirow{6}{*}{PaySim} & W1 (100) & \textbf{9.83M} & 0.89M & 9.72M & 51.3\% & 1.000 \\
+ & W1 (500*) & \textbf{14.70M} & 12.13M & 13.80M & 76.7\% & 0.958 \\
+ & W2 (100) & \textbf{65.95M} & 32.41M & 48.84M & 73.5\% & 1.000 \\
+ & W2 (500*) & \textbf{84.90M} & 80.65M & 69.05M & 94.6\% & 1.000 \\
+ & W3 (100) & \textbf{154.53M} & 106.41M & 136.22M & 84.1\% & 1.000 \\
+ & W3 (500*) & \textbf{177.16M} & 170.43M & 167.09M & 96.4\% & 0.999 \\
+\midrule
+\multirow{6}{*}{IEEE} & W1 (100) & \textbf{32,065} & 16,883 & 19,383 & 53.5\% & 1.000 \\
+ & W1 (250*) & \textbf{39,848} & 27,896 & 28,459 & 71.2\% & 1.000 \\
+ & W2 (100) & \textbf{31,210} & 16,806 & 19,621 & 60.0\% & 1.000 \\
+ & W2 (500*) & \textbf{35,804} & 25,727 & 24,300 & 77.4\% & 1.000 \\
+ & W3 (100) & \textbf{27,594} & 15,292 & 15,912 & 59.4\% & 1.000 \\
+ & W3 (500*) & \textbf{31,454} & 23,494 & 20,227 & 78.2\% & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig_v2_capacity.png}
+    \caption{Capacity-constrained Net Value per 10k transactions (top) and Fraud Value Captured (bottom) across daily review capacities $K \in \{50, 100, 250, 500\}$ on W2 ($\Delta=0\text{d}$).}
+    \label{fig:cap}
+\end{figure*}
+
+\section{Limitations and Conclusion}
+Four limitations bound this study. First, PaySim is a synthetic simulator whose 31-day span restricts feasible label-delay horizons and exhibits abrupt late-horizon prevalence shifts that challenge calibration transfer without online prior adjustment \cite{saerens2002adjusting,lipton2018detecting}. Second, IEEE-CIS's pre-engineered \texttt{C}/\texttt{D}/\texttt{V} features have opaque upstream provenance. Third, our simulated delays ($\Delta$) model uniform verification cutoffs rather than heterogeneous real-world chargeback distributions. Fourth, our capacity policy assumes constant daily review cost $c$ and full interception ($q=1.0$) in the capacity sweep.
+
+In conclusion, combining past-only causal and relational features, six-partition calibration isolation, rolling-origin label-delay evaluation, and capacity-constrained expected-value ranking ($S_i = p_{\mathrm{cal},i} \cdot q \cdot A_i - c > 0$) yields statistically reliable gains over matched-budget probability-only and amount-only triage across real-world e-commerce and simulated mobile-money streams.
+
+\section*{Acknowledgment}
+The authors used generative AI coding and writing assistants for pipeline structuring and LaTeX prose editing; all experimental executions, statistical analyses, and scientific claims were independently verified by the authors.
+
+\balance
+\begin{thebibliography}{18}
+\bibitem{dalpozzolo2018realistic}
+A.~Dal~Pozzolo, G.~Boracchi, O.~Caelen, C.~Alippi, and G.~Bontempi, ``Credit card fraud detection: A realistic modeling and a novel learning strategy,'' \emph{IEEE Trans. Neural Netw. Learn. Syst.}, vol.~29, no.~8, pp. 3784--3797, Aug. 2018.
+
+\bibitem{carcillo2018streaming}
+F.~Carcillo, Y.-A. Le~Borgne, O.~Caelen, and G.~Bontempi, ``Streaming active learning strategies for real-life credit card fraud detection: Assessment and visualization,'' \emph{Int. J. Data Sci. Anal.}, vol.~5, pp. 285--300, 2018.
+
+\bibitem{lopezrojas2016paysim}
+E.~A. Lopez-Rojas, A.~Elmir, and S.~Axelsson, ``PaySim: A financial mobile money simulator for fraud detection,'' in \emph{Proc. 28th Eur. Modeling Simulation Symp. (EMSS)}, 2016, pp. 249--255.
+
+\bibitem{elkan2001foundations}
+C.~Elkan, ``The foundations of cost-sensitive learning,'' in \emph{Proc. 17th Int. Joint Conf. Artif. Intell. (IJCAI)}, 2001, pp. 973--978.
+
+\bibitem{bahnsen2013icmla}
+A.~Correa~Bahnsen, A.~Stojanovic, D.~Aouada, and B.~Ottersten, ``Cost sensitive credit card fraud detection using Bayes minimum risk,'' in \emph{Proc. 12th Int. Conf. Mach. Learn. Appl. (ICMLA)}, Dec. 2013, pp. 333--338.
+
+\bibitem{hoppner2022instance}
+S.~H\"oppner, B.~Baesens, W.~Verbeke, and T.~Verdonck, ``Instance-dependent cost-sensitive learning for detecting transfer fraud,'' \emph{Eur. J. Oper. Res.}, vol.~297, no.~1, pp. 291--300, Feb. 2022.
+
+\bibitem{ieeecis2019}
+IEEE Computational Intelligence Society and Vesta Corporation, ``IEEE-CIS Fraud Detection,'' Kaggle, 2019. [Online]. Available: \url{https://kaggle.com/competitions/ieee-fraud-detection}
+
+\bibitem{kaufman2012leakage}
+S.~Kaufman, S.~Rosset, C.~Perlich, and O.~Stitelman, ``Leakage in data mining: Formulation, detection, and avoidance,'' \emph{ACM Trans. Knowl. Discov. Data}, vol.~6, no.~4, Art.~15, Dec. 2012.
+
+\bibitem{dalpozzolo2014lessons}
+A.~Dal~Pozzolo, O.~Caelen, Y.-A. Le~Borgne, S.~Waterschoot, and G.~Bontempi, ``Learned lessons in credit card fraud detection from a practitioner perspective,'' \emph{Expert Syst. Appl.}, vol.~41, no.~10, pp. 4915--4928, Aug. 2014.
+
+\bibitem{davis2006prroc}
+J.~Davis and M.~Goadrich, ``The relationship between Precision-Recall and ROC curves,'' in \emph{Proc. 23rd Int. Conf. Mach. Learn. (ICML)}, 2006, pp. 233--240.
+
+\bibitem{leborgne2022reproducible}
+Y.-A. Le~Borgne, W.~Siblini, B.~Lebichot, and G.~Bontempi, \emph{Reproducible Machine Learning for Credit Card Fraud Detection -- Practical Handbook}. Universit\'e Libre de Bruxelles, 2022.
+
+\bibitem{bahnsen2016feature}
+A.~Correa~Bahnsen, D.~Aouada, A.~Stojanovic, and B.~Ottersten, ``Feature engineering strategies for credit card fraud detection,'' \emph{Expert Syst. Appl.}, vol.~51, pp. 134--142, May 2016.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discov. Data Min. (KDD)}, 2016, pp. 785--794.
+
+\bibitem{ke2017lightgbm}
+G.~Ke \emph{et~al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Advances in Neural Information Processing Systems (NIPS)}, vol.~30, 2017, pp. 3146--3154.
+
+\bibitem{platt1999probabilistic}
+J.~C. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \emph{Advances in Large Margin Classifiers}, MIT Press, 1999, pp. 61--74.
+
+\bibitem{zadrozny2002transforming}
+B.~Zadrozny and C.~Elkan, ``Transforming classifier scores into accurate multiclass probability estimates,'' in \emph{Proc. 8th ACM SIGKDD Int. Conf. Knowl. Discov. Data Min. (KDD)}, 2002, pp. 694--699.
+
+\bibitem{niculescu2005predicting}
+A.~Niculescu-Mizil and R.~Caruana, ``Predicting good probabilities with supervised learning,'' in \emph{Proc. 22nd Int. Conf. Mach. Learn. (ICML)}, 2005, pp. 625--632.
+
+\bibitem{dalpozzolo2015calibrating}
+A.~Dal~Pozzolo, O.~Caelen, R.~A. Johnson, and G.~Bontempi, ``Calibrating probability with undersampling for unbalanced classification,'' in \emph{Proc. IEEE Symp. Ser. Comput. Intell. (SSCI)}, 2015, pp. 159--166.
+
+\bibitem{saerens2002adjusting}
+M.~Saerens, P.~Latinne, and C.~Decaestecker, ``Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure,'' \emph{Neural Comput.}, vol.~14, no.~1, pp. 21--41, Jan. 2002.
+
+\bibitem{lipton2018detecting}
+Z.~C. Lipton, Y.-X. Wang, and A.~Smola, ``Detecting and correcting for label shift with black box predictors,'' in \emph{Proc. 35th Int. Conf. Mach. Learn. (ICML)}, 2018, pp. 3122--3130.
+
+\bibitem{bahnsen2014sdm}
+A.~Correa~Bahnsen, D.~Aouada, and B.~Ottersten, ``Improving credit card fraud detection with calibrated probabilities,'' in \emph{Proc. SIAM Int. Conf. Data Mining (SDM)}, Apr. 2014, pp. 677--685.
+\end{thebibliography}
+
+\end{document}

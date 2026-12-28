@@ -1,0 +1,219 @@
+{
+  "dataset": "paysim",
+  "leak_columns_added": [
+    "oldbalanceOrg",
+    "newbalanceOrig",
+    "oldbalanceDest",
+    "newbalanceDest"
+  ],
+  "runs": {
+    "clean_no_balances": {
+      "train_seconds": 23.68118400000094,
+      "best_iteration": 2,
+      "val_select": {
+        "pr_auc": 0.4005951295353379,
+        "roc_auc": 0.969112458621528,
+        "recall_at_0.1pct_fpr": 0.48013245033112584,
+        "actual_fpr_0.1pct": 0.0009985756248122267,
+        "recall_at_0.5pct_fpr": 0.6622516556291391,
+        "actual_fpr_0.5pct": 0.004999362381365109,
+        "recall_at_1pct_fpr": 0.7615894039735099,
+        "actual_fpr_1pct": 0.009998724762730218,
+        "f1_opt": 0.46766169154228854,
+        "f1_threshold": 0.02249331772327423
+      },
+      "test": {
+        "pr_auc": 0.35391479349488486,
+        "roc_auc": 0.9676238749718344,
+        "recall_at_0.1pct_fpr": 0.23815461346633415,
+        "actual_fpr_0.1pct": 0.0009992287761076098,
+        "recall_at_0.5pct_fpr": 0.5211970074812967,
+        "actual_fpr_0.5pct": 0.004999296021787601,
+        "recall_at_1pct_fpr": 0.5750623441396508,
+        "actual_fpr_1pct": 0.009999642757325051,
+        "precision": 0.3831440526001195,
+        "recall": 0.3197007481296758,
+        "f1": 0.3485589994562262,
+        "f1_threshold_frozen_from_val_select": 0.02249331772327423,
+        "pr_auc_ci95": [
+          0.3390743656886801,
+          0.36961505040854814
+        ],
+        "f1_ci95": [
+          0.33396214308439487,
+          0.3621694069754795
+        ]
+      },
+      "top_features": [
+        [
+          "hour_of_day",
+          18.0
+        ],
+        [
+          "dest_time_since_last",
+          17.0
+        ],
+        [
+          "log1p_amount",
+          13.0
+        ],
+        [
+          "dest_amt_to_hist_mean",
+          11.0
+        ],
+        [
+          "day_of_week",
+          10.0
+        ],
+        [
+          "dest_amt_zscore",
+          7.0
+        ],
+        [
+          "amount",
+          6.0
+        ],
+        [
+          "is_type_CASH_IN",
+          6.0
+        ],
+        [
+          "is_type_CASH_OUT",
+          6.0
+        ],
+        [
+          "dest_cnt_24h",
+          6.0
+        ],
+        [
+          "dow_sin",
+          5.0
+        ],
+        [
+          "dest_hist_cnt_log",
+          5.0
+        ],
+        [
+          "hour_cos",
+          4.0
+        ],
+        [
+          "is_type_TRANSFER",
+          3.0
+        ],
+        [
+          "dow_cos",
+          2.0
+        ]
+      ],
+      "n_features_active": 34
+    },
+    "leaked_with_balances": {
+      "train_seconds": 173.99011869999958,
+      "best_iteration": 276,
+      "val_select": {
+        "pr_auc": 0.9281279991118407,
+        "roc_auc": 0.9998892165355318,
+        "recall_at_0.1pct_fpr": 0.9701986754966887,
+        "actual_fpr_0.1pct": 0.0009985756248122267,
+        "recall_at_0.5pct_fpr": 1.0,
+        "actual_fpr_0.5pct": 0.004999362381365109,
+        "recall_at_1pct_fpr": 1.0,
+        "actual_fpr_1pct": 0.009998724762730218,
+        "f1_opt": 0.8876811594202898,
+        "f1_threshold": 0.5362297892570496
+      },
+      "test": {
+        "pr_auc": 0.9730448079428652,
+        "roc_auc": 0.9998434629099907,
+        "recall_at_0.1pct_fpr": 0.9468827930174564,
+        "actual_fpr_0.1pct": 0.0009992287761076098,
+        "recall_at_0.5pct_fpr": 0.9987531172069826,
+        "actual_fpr_0.5pct": 0.004999296021787601,
+        "recall_at_1pct_fpr": 1.0,
+        "actual_fpr_1pct": 0.009999642757325051,
+        "precision": 0.9907545481658216,
+        "recall": 0.828428927680798,
+        "f1": 0.9023495857666712,
+        "f1_threshold_frozen_from_val_select": 0.5362297892570496,
+        "pr_auc_ci95": [
+          0.9700024742872689,
+          0.9757527177095985
+        ],
+        "f1_ci95": [
+          0.8950734964928514,
+          0.9088226016042887
+        ]
+      },
+      "top_features": [
+        [
+          "oldbalanceOrg",
+          3046.0
+        ],
+        [
+          "amount",
+          2656.0
+        ],
+        [
+          "newbalanceDest",
+          1371.0
+        ],
+        [
+          "dest_amt_zscore",
+          1218.0
+        ],
+        [
+          "dest_amt_to_hist_mean",
+          1103.0
+        ],
+        [
+          "oldbalanceDest",
+          1004.0
+        ],
+        [
+          "dest_time_since_last",
+          1002.0
+        ],
+        [
+          "hour_of_day",
+          967.0
+        ],
+        [
+          "hour_cos",
+          582.0
+        ],
+        [
+          "hour_sin",
+          575.0
+        ],
+        [
+          "dest_hist_cnt_log",
+          525.0
+        ],
+        [
+          "log1p_amount",
+          519.0
+        ],
+        [
+          "day_of_week",
+          426.0
+        ],
+        [
+          "dow_sin",
+          419.0
+        ],
+        [
+          "dest_velocity_6h_to_24h",
+          272.0
+        ]
+      ],
+      "n_features_active": 38
+    }
+  },
+  "inflation_delta": {
+    "pr_auc_abs_gain": 0.6191300144479803,
+    "pr_auc_rel_gain_pct": 174.93759114562943,
+    "f1_abs_gain": 0.5537905863104451,
+    "f1_rel_gain_pct": 158.88001376363627
+  }
+}

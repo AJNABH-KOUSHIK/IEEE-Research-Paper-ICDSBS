@@ -1,0 +1,300 @@
+{
+  "paysim": {
+    "dataset": "PaySim",
+    "source_file": "PS_20174392719_1491204439457_log.csv",
+    "rows": 6362620,
+    "columns": 11,
+    "frauds": 8213,
+    "fraud_rate": 0.001290820448180152,
+    "isFlaggedFraud_count": 16,
+    "step_min": 1,
+    "step_max": 743,
+    "amount_stats": {
+      "min": 0.0,
+      "median": 74871.94,
+      "mean": 179861.90354912967,
+      "p99": 1615979.4715999917,
+      "max": 92445516.64
+    },
+    "missingness": {
+      "amount": 0,
+      "nameOrig": 0,
+      "nameDest": 0,
+      "type": 0
+    },
+    "transaction_types": {
+      "CASH_OUT": {
+        "count": 2237500,
+        "share": 0.35166330851127364,
+        "frauds": 4116
+      },
+      "PAYMENT": {
+        "count": 2151495,
+        "share": 0.3381460781879163,
+        "frauds": 0
+      },
+      "CASH_IN": {
+        "count": 1399284,
+        "share": 0.21992261049693365,
+        "frauds": 0
+      },
+      "TRANSFER": {
+        "count": 532909,
+        "share": 0.08375621992198183,
+        "frauds": 4097
+      },
+      "DEBIT": {
+        "count": 41432,
+        "share": 0.006511782881894566,
+        "frauds": 0
+      }
+    },
+    "entity_audit": {
+      "nameOrig": {
+        "missing_count": 0,
+        "n_unique": 6353307,
+        "unique_ratio": 0.9985362947967975,
+        "n_repeating_entities": 9298,
+        "pct_entities_repeating": 0.1463489801453007,
+        "rows_with_repeating_entity": 18611,
+        "pct_rows_repeating_entity": 0.29250528870182413,
+        "max_freq": 3,
+        "mean_freq": 1.0014658507766112,
+        "median_freq": 1.0
+      },
+      "nameDest": {
+        "missing_count": 0,
+        "n_unique": 2722362,
+        "unique_ratio": 0.4278680795018404,
+        "n_repeating_entities": 459658,
+        "pct_entities_repeating": 16.884528949493124,
+        "rows_with_repeating_entity": 4099916,
+        "pct_rows_repeating_entity": 64.43754302472881,
+        "max_freq": 113,
+        "mean_freq": 2.337168973119666,
+        "median_freq": 1.0
+      },
+      "nameDest_prefix_breakdown": {
+        "C": {
+          "rows": 4211125,
+          "frauds": 8213,
+          "n_unique": 571961
+        },
+        "M": {
+          "rows": 2151495,
+          "frauds": 0,
+          "n_unique": 2150401
+        }
+      },
+      "cross_split_overlap": {
+        "nameOrig": {
+          "val_pct_seen_in_train": 0.2072535564392249,
+          "test_pct_seen_in_train": 0.19932115712994275
+        },
+        "nameDest": {
+          "val_pct_seen_in_train": 53.18380687148901,
+          "test_pct_seen_in_train": 45.20949124451736
+        }
+      },
+      "selected_temporal_keys": [
+        "nameDest",
+        "nameOrig"
+      ],
+      "rationale": "nameDest exhibits heavy repetition (primary behavioural entity key), whereas nameOrig is near-unique and audited explicitly. Both are tracked strictly causally for Group B/C features while raw IDs are excluded from models."
+    },
+    "balance_leakage_diagnostics": {
+      "fraud_drained_to_zero_count": 8012,
+      "fraud_drained_to_zero_pct": 97.552660416413,
+      "fraud_exact_orig_balance_match_count": 8168,
+      "fraud_exact_orig_balance_match_pct": 99.45208815292828,
+      "nonfraud_drained_to_zero_count": 1512569,
+      "fraud_zero_dest_both_count": 4076
+    },
+    "chronological_split": {
+      "timestamp_col": "step",
+      "t1_train_max_inclusive": 323,
+      "t2_val_max_inclusive": 377,
+      "n_distinct_timestamps": 743,
+      "splits": {
+        "train": {
+          "rows": 4463587,
+          "row_share": 0.7015328591052113,
+          "frauds": 3643,
+          "fraud_rate": 0.0008161597387930379,
+          "ts_min": 1,
+          "ts_max": 323,
+          "fraud_amount_sum": 4980750302.199997,
+          "total_amount_sum": 780245148991.7219
+        },
+        "val": {
+          "rows": 943289,
+          "row_share": 0.14825480698202942,
+          "frauds": 560,
+          "fraud_rate": 0.00059366747624535,
+          "ts_min": 324,
+          "ts_max": 377,
+          "fraud_amount_sum": 751857355.3800001,
+          "total_amount_sum": 203506446627.03842
+        },
+        "test": {
+          "rows": 955744,
+          "row_share": 0.1502123339127592,
+          "frauds": 4010,
+          "fraud_rate": 0.004195684199953125,
+          "ts_min": 378,
+          "ts_max": 743,
+          "fraud_amount_sum": 6323807770.259998,
+          "total_amount_sum": 160641349140.98795
+        }
+      }
+    }
+  },
+  "ieee_cis": {
+    "dataset": "IEEE-CIS",
+    "source_files": [
+      "train_transaction.csv",
+      "train_identity.csv"
+    ],
+    "rows": 590540,
+    "identity_rows": 144233,
+    "rows_with_identity": 144233,
+    "identity_join_coverage_pct": 24.42391709283029,
+    "txn_columns": 394,
+    "identity_columns": 41,
+    "joined_columns": 434,
+    "txn_columns_gt_90pct_missing": 2,
+    "frauds": 20663,
+    "fraud_rate": 0.03499000914417313,
+    "TransactionDT_min": 86400,
+    "TransactionDT_max": 15811131,
+    "span_days": 181.99920138888888,
+    "amount_stats": {
+      "min": 0.251,
+      "median": 68.769,
+      "mean": 135.0271763723558,
+      "p99": 1104.0,
+      "max": 31937.391
+    },
+    "product_cd_distribution": {
+      "W": {
+        "count": 439670,
+        "share": 0.7445219629491652,
+        "frauds": 8969
+      },
+      "C": {
+        "count": 68519,
+        "share": 0.11602770345785214,
+        "frauds": 8008
+      },
+      "R": {
+        "count": 37699,
+        "share": 0.0638381820029126,
+        "frauds": 1426
+      },
+      "H": {
+        "count": 33024,
+        "share": 0.05592169878416365,
+        "frauds": 1574
+      },
+      "S": {
+        "count": 11628,
+        "share": 0.019690452805906457,
+        "frauds": 686
+      }
+    },
+    "entity_audit": {
+      "card1": {
+        "missing_count": 0,
+        "missing_pct": 0.0,
+        "n_unique": 13553,
+        "unique_ratio": 0.0229501811900972,
+        "n_repeating_entities": 10109,
+        "pct_entities_repeating": 74.58865195897587,
+        "rows_with_repeating_entity": 587096,
+        "pct_rows_repeating_entity": 99.41680495817387,
+        "max_freq": 14932,
+        "mean_freq": 43.572640743746774,
+        "median_freq": 4.0
+      },
+      "card2": {
+        "missing_count": 8933,
+        "missing_pct": 1.5126833068039423,
+        "n_unique": 500,
+        "unique_ratio": 0.0008466826971924001,
+        "n_repeating_entities": 500,
+        "pct_entities_repeating": 100.0,
+        "rows_with_repeating_entity": 581607,
+        "pct_rows_repeating_entity": 98.48731669319606,
+        "max_freq": 48935,
+        "mean_freq": 1163.214,
+        "median_freq": 176.0
+      },
+      "card1_card2": {
+        "missing_count": 0,
+        "missing_pct": 0.0,
+        "n_unique": 14524,
+        "unique_ratio": 0.02459443898804484,
+        "n_repeating_entities": 10546,
+        "pct_entities_repeating": 72.61085100523272,
+        "rows_with_repeating_entity": 586562,
+        "pct_rows_repeating_entity": 99.32637924611373,
+        "max_freq": 14891,
+        "mean_freq": 40.659597906912694,
+        "median_freq": 4.0
+      },
+      "cross_split_overlap": {
+        "card1": {
+          "val_pct_seen_in_train": 98.90834377575327,
+          "test_pct_seen_in_train": 98.63401858186293
+        },
+        "card1_card2": {
+          "val_pct_seen_in_train": 98.8564139036588,
+          "test_pct_seen_in_train": 98.26599383614997
+        }
+      },
+      "selected_temporal_keys": [
+        "card1_card2",
+        "card1"
+      ],
+      "rationale": "card1 has zero missingness and high repetition; card2 has slight missingness and sharpens instrument identity when combined into composite key card1_card2. Both are tracked strictly causally while raw card1/card2 IDs are excluded from models."
+    },
+    "chronological_split": {
+      "timestamp_col": "TransactionDT",
+      "t1_train_max_inclusive": 10437996,
+      "t2_val_max_inclusive": 13151840,
+      "n_distinct_timestamps": 573349,
+      "splits": {
+        "train": {
+          "rows": 413378,
+          "row_share": 0.7,
+          "frauds": 14538,
+          "fraud_rate": 0.03516878014795175,
+          "ts_min": 86400,
+          "ts_max": 10437996,
+          "fraud_amount_sum": 2117328.7510000058,
+          "total_amount_sum": 55642700.8549746
+        },
+        "val": {
+          "rows": 88581,
+          "row_share": 0.15,
+          "frauds": 3042,
+          "fraud_rate": 0.03434145019812375,
+          "ts_min": 10438003,
+          "ts_max": 13151840,
+          "fraud_amount_sum": 496907.5880000001,
+          "total_amount_sum": 11947493.694001615
+        },
+        "test": {
+          "rows": 88581,
+          "row_share": 0.15,
+          "frauds": 3083,
+          "fraud_rate": 0.03480430340592226,
+          "ts_min": 13151880,
+          "ts_max": 15811131,
+          "fraud_amount_sum": 469608.52100000007,
+          "total_amount_sum": 12148754.186000858
+        }
+      }
+    }
+  }
+}
